@@ -2,32 +2,23 @@
 package config
 
 import (
-	"os"
-	"strconv"
+	"github.com/caarlos0/env/v11"
 )
 
 // Config holds the application configuration
 type Config struct {
-	Port int    `env:"PORT" envDefault:"8080"`
-	Host string `env:"HOST" envDefault:"localhost"`
+	Port              int    `env:"PORT" envDefault:"8010"`
+	Host              string `env:"HOST" envDefault:"localhost"`
+	ClaudeCodeCommand string `env:"CLAUDE_CODE_COMMAND" envDefault:"claude"`
+	ClaudeCodePath    string `env:"CLAUDE_CODE_PATH" envDefault:""`
 }
 
 // Load reads configuration from environment variables
 func Load() (*Config, error) {
-	cfg := &Config{
-		Port: 8080,
-		Host: "localhost",
-	}
+	cfg := &Config{}
 
-	// 環境変数からの設定読み込み
-	if host := os.Getenv("HOST"); host != "" {
-		cfg.Host = host
-	}
-
-	if portStr := os.Getenv("PORT"); portStr != "" {
-		if port, err := strconv.Atoi(portStr); err == nil {
-			cfg.Port = port
-		}
+	if err := env.Parse(cfg); err != nil {
+		return nil, err
 	}
 
 	return cfg, nil

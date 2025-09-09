@@ -1,0 +1,243 @@
+openapi: 3.0.3
+info:
+  title: Guidara API
+  description: Claude Code Session Management API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Development server
+
+paths:
+  /api/sessions:
+    get:
+      summary: List all sessions
+      operationId: getSessions
+      tags:
+        - Sessions
+      responses:
+        '200':
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Session'
+    post:
+      summary: Create a new session
+      operationId: createSession
+      tags:
+        - Sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+      responses:
+        '201':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/sessions/{sessionId}:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get session details
+      operationId: getSession
+      tags:
+        - Sessions
+      responses:
+        '200':
+          description: Session details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Delete session
+      operationId: deleteSession
+      tags:
+        - Sessions
+      responses:
+        '204':
+          description: Session deleted
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/sessions/{sessionId}/input:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Send input to session
+      operationId: sendInput
+      tags:
+        - Sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InputRequest'
+      responses:
+        '200':
+          description: Input sent
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/sessions/{sessionId}/resize:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Resize terminal
+      operationId: resizeTerminal
+      tags:
+        - Sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResizeRequest'
+      responses:
+        '200':
+          description: Terminal resized
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    Session:
+      type: object
+      required:
+        - id
+        - displayName
+        - workingDir
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+          description: Unique session identifier
+        displayName:
+          type: string
+          description: Human-readable session name
+        workingDir:
+          type: string
+          description: Working directory path
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: Session creation timestamp
+        lastActivityAt:
+          type: string
+          format: date-time
+          description: Last activity timestamp
+
+    SessionStatus:
+      type: string
+      enum:
+        - starting
+        - idle
+        - ai_running
+        - waiting_input
+        - error
+        - terminated
+
+    CreateSessionRequest:
+      type: object
+      required:
+        - displayName
+        - workingDir
+      properties:
+        displayName:
+          type: string
+          description: Human-readable session name
+        workingDir:
+          type: string
+          description: Working directory path
+
+    InputRequest:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: string
+          description: Input data to send to session
+
+    ResizeRequest:
+      type: object
+      required:
+        - cols
+        - rows
+      properties:
+        cols:
+          type: integer
+          minimum: 1
+          description: Number of columns
+        rows:
+          type: integer
+          minimum: 1
+          description: Number of rows
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code
+        message:
+          type: string
+          description: Error message
+        details:
+          type: object
+          description: Additional error details
+
+tags:
+  - name: Sessions
+    description: Claude Code session management

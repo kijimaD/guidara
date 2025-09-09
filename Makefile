@@ -12,20 +12,6 @@ run: ## 実行する
 test: ## テストを実行する
 	go test -v -cover -shuffle=on ./...
 
-.PHONY: test-integration
-test-integration: ## 統合テストを実行する
-	go test -v -tags=integration ./test/integration/...
-
-.PHONY: test-property
-test-property: ## プロパティベーステストを実行する
-	go test -v -tags=property ./test/property/...
-
-.PHONY: coverage
-coverage: ## カバレッジレポートを生成する
-	go test -coverprofile=coverage.out ./...
-	go tool cover -html=coverage.out -o coverage.html
-	@echo "カバレッジレポート: coverage.html"
-
 .PHONY: fmt
 fmt: ## フォーマットする
 	goimports -w .
@@ -43,14 +29,7 @@ tools-install: ## 開発ツールをインストールする
 
 .PHONY: generate
 generate: ## OpenAPIからコード生成する
-	@echo "Go サーバーコードを生成中..."
-	oapi-codegen -config oas/config/server.yml api/openapi.yaml > internal/generated/server.gen.go
-	@echo "TypeScript クライアントコードを生成中..."
-	cd frontend && npx @openapitools/openapi-generator-cli generate \
-		-i ../api/openapi.yaml \
-		-g typescript-axios \
-		-o src/api/generated \
-		--additional-properties=supportsES6=true,npmName=guidara-api,typescriptThreePlus=true
+	./oas/scripts/generate-api.sh && ./oas/scripts/generate-frontend.sh
 
 .PHONY: check
 check: test build fmt lint ## 一気にチェックする
@@ -88,15 +67,6 @@ dev: ## 開発環境を起動（フロントエンド + バックエンド並行
 	@echo "フロントエンド: http://localhost:3000"
 	@echo "Ctrl+C で停止"
 	make -j2 dev-server frontend-dev
-
-.PHONY: clean
-clean: ## ビルド成果物をクリーンアップ
-	rm -rf ./bin/
-	rm -rf ./coverage.*
-	rm -rf internal/generated/
-	rm -rf internal/server/dist/
-	rm -rf frontend/dist/
-	rm -rf frontend/node_modules/
 
 # ================
 

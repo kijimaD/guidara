@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"guidara/internal/config"
+	"guidara/internal/process"
 	"guidara/internal/server"
 	"guidara/internal/session"
 )
@@ -20,8 +21,12 @@ func main() {
 	// セッションストアを作成（メモリベース）
 	sessionStore := session.NewMemoryStore()
 
+	// PTYハンドラーとプロセスマネージャーを作成
+	ptyHandler := process.NewPTYHandler()
+	processManager := process.NewManager(ptyHandler)
+
 	// セッションマネージャーを作成
-	sessionManager := session.NewManager(sessionStore)
+	sessionManager := session.NewManager(sessionStore, processManager, cfg)
 
 	// Ginサーバーを作成
 	srv := server.NewGin(cfg, sessionManager)

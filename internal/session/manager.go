@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"guidara/internal/config"
+	"guidara/internal/process"
 )
 
 // Manager interface defines methods for managing Claude Code sessions
@@ -22,18 +25,28 @@ type Manager interface {
 	Shutdown() error
 }
 
+// ProcessManager is an alias for process.Manager
+type ProcessManager = process.Manager
+
+// Process is an alias for process.Interface
+type Process = process.Interface
+
 // DefaultManager implements Manager
 type DefaultManager struct {
-	sessions map[string]*Session
-	store    Store
-	mutex    sync.RWMutex
+	sessions       map[string]*Session
+	store          Store
+	processManager ProcessManager
+	config         *config.Config
+	mutex          sync.RWMutex
 }
 
 // NewManager creates a new session manager
-func NewManager(store Store) *DefaultManager {
+func NewManager(store Store, processManager ProcessManager, cfg *config.Config) *DefaultManager {
 	manager := &DefaultManager{
-		sessions: make(map[string]*Session),
-		store:    store,
+		sessions:       make(map[string]*Session),
+		store:          store,
+		processManager: processManager,
+		config:         cfg,
 	}
 
 	// Load existing sessions from store
@@ -81,8 +94,27 @@ func (m *DefaultManager) CreateSession(req CreateSessionRequest) (*Session, erro
 		return nil, fmt.Errorf("failed to save session: %w", err)
 	}
 
-	// TODO: Start Claude Code process
-	// For now, just set status to idle
+	// Start Claude Code process
+	if m.processManager != nil {
+		claudeProcess, err := m.processManager.Start(
+			req.WorkingDir,
+			m.config.ClaudeCodeCommand,
+			m.config.ClaudeCodePath,
+		)
+		if err != nil {
+			delete(m.sessions, sessionID)
+			_ = m.store.Delete(sessionID) // Ignore delete errors when process start fails
+			return nil, fmt.Errorf("failed to start Claude Code process: %w", err)
+		}
+		session.Process = claudeProcess
+
+		// Monitor process for status changes
+		go m.monitorProcess(session)
+	} else {
+		// Fallback for when no process manager is provided
+		session.Process = nil
+	}
+
 	session.UpdateStatus(StatusIdle)
 
 	return session, nil
@@ -124,9 +156,10 @@ func (m *DefaultManager) DeleteSession(id string) error {
 		return fmt.Errorf("session not found: %s", id)
 	}
 
-	// TODO: Terminate Claude Code process
-
-	// Update status
+	// Terminate Claude Code process
+	if m.processManager != nil && session.Process != nil {
+		_ = m.processManager.Stop(session.Process) // Ignore stop errors during deletion
+	}
 	session.UpdateStatus(StatusTerminated)
 
 	// Close all subscriber channels
@@ -146,7 +179,7 @@ func (m *DefaultManager) DeleteSession(id string) error {
 }
 
 // SendInput sends input data to a session
-func (m *DefaultManager) SendInput(id string, _ string) error {
+func (m *DefaultManager) SendInput(id string, data string) error {
 	session, err := m.GetSession(id)
 	if err != nil {
 		return err
@@ -156,11 +189,22 @@ func (m *DefaultManager) SendInput(id string, _ string) error {
 		return fmt.Errorf("cannot send input to terminated session: %s", id)
 	}
 
-	// TODO: Send input to Claude Code process
+	// Send input to Claude Code process
+	if m.processManager != nil && session.Process != nil {
+		err := m.processManager.SendInput(session.Process, data)
+		if err != nil {
+			return fmt.Errorf("failed to send input to process: %w", err)
+		}
+	} else {
+		// Fallback simulation when no process manager
+		session.UpdateStatus(StatusAIRunning)
+		go func() {
+			time.Sleep(1 * time.Second)
+			session.UpdateStatus(StatusIdle)
+		}()
+	}
 
-	// Update last activity
 	session.UpdateLastActivity()
-	session.UpdateStatus(StatusAIRunning)
 
 	// Persist activity update
 	if err := m.store.Save(session); err != nil {
@@ -171,7 +215,7 @@ func (m *DefaultManager) SendInput(id string, _ string) error {
 }
 
 // ResizeTerminal resizes the terminal for a session
-func (m *DefaultManager) ResizeTerminal(id string, _, _ int) error {
+func (m *DefaultManager) ResizeTerminal(id string, cols, rows int) error {
 	session, err := m.GetSession(id)
 	if err != nil {
 		return err
@@ -181,9 +225,14 @@ func (m *DefaultManager) ResizeTerminal(id string, _, _ int) error {
 		return fmt.Errorf("cannot resize terminal for terminated session: %s", id)
 	}
 
-	// TODO: Resize PTY
+	// Resize PTY
+	if m.processManager != nil && session.Process != nil {
+		err := m.processManager.ResizeTerminal(session.Process, cols, rows)
+		if err != nil {
+			return fmt.Errorf("failed to resize terminal: %w", err)
+		}
+	}
 
-	// Update last activity
 	session.UpdateLastActivity()
 
 	return nil
@@ -218,7 +267,10 @@ func (m *DefaultManager) Shutdown() error {
 	// Terminate all active sessions
 	for id, session := range m.sessions {
 		if session.GetStatus() != StatusTerminated {
-			// TODO: Terminate Claude Code process
+			// Terminate Claude Code process
+			if m.processManager != nil && session.Process != nil {
+				_ = m.processManager.Stop(session.Process) // Ignore stop errors during shutdown
+			}
 			session.UpdateStatus(StatusTerminated)
 
 			// Close all subscriber channels
@@ -237,4 +289,75 @@ func (m *DefaultManager) Shutdown() error {
 	}
 
 	return nil
+}
+
+// monitorProcess monitors a Claude Code process and updates session status
+func (m *DefaultManager) monitorProcess(session *Session) {
+	if session.Process == nil {
+		return
+	}
+
+	statusChan := session.Process.GetStatusChan()
+	outputChan := session.Process.GetOutputChan()
+	errorChan := session.Process.GetErrorChan()
+
+	for {
+		select {
+		case processStatus := <-statusChan:
+			// Convert process.Status to session.Status
+			var sessionStatus Status
+			switch string(processStatus) {
+			case "starting":
+				sessionStatus = StatusStarting
+			case "idle":
+				sessionStatus = StatusIdle
+			case "ai_running":
+				sessionStatus = StatusAIRunning
+			case "waiting_input":
+				sessionStatus = StatusWaitingInput
+			case "error":
+				sessionStatus = StatusError
+			case "terminated":
+				sessionStatus = StatusTerminated
+			default:
+				sessionStatus = StatusIdle
+			}
+
+			// Update session status
+			session.UpdateStatus(sessionStatus)
+			session.UpdateLastActivity()
+
+			// Persist status change
+			if err := m.store.Save(session); err != nil {
+				// Log error but continue monitoring
+				continue
+			}
+
+		case output := <-outputChan:
+			// Broadcast output to subscribers
+			event := Event{
+				Type:      "output",
+				SessionID: session.ID,
+				Data:      output,
+				Timestamp: time.Now(),
+			}
+			session.BroadcastEvent(event)
+
+		case err := <-errorChan:
+			// Broadcast error to subscribers
+			event := Event{
+				Type:      "error",
+				SessionID: session.ID,
+				Data:      err.Error(),
+				Timestamp: time.Now(),
+			}
+			session.BroadcastEvent(event)
+
+		case <-time.After(30 * time.Second):
+			// Check if process is still alive
+			if session.GetStatus() == StatusTerminated {
+				return
+			}
+		}
+	}
 }

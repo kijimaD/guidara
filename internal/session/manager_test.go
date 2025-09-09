@@ -6,12 +6,15 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"guidara/internal/config"
 )
 
 func TestSessionManager_CreateSession(t *testing.T) {
 	// Setup memory storage
 	store := NewMemoryStore()
-	manager := NewManager(store)
+	cfg := &config.Config{ClaudeCodeCommand: "claude-code", ClaudeCodePath: ""}
+	manager := NewManager(store, nil, cfg)
 
 	// Create session
 	req := CreateSessionRequest{
@@ -34,7 +37,8 @@ func TestSessionManager_CreateSession(t *testing.T) {
 func TestSessionManager_GetSession(t *testing.T) {
 	// Setup
 	store := NewMemoryStore()
-	manager := NewManager(store)
+	cfg := &config.Config{ClaudeCodeCommand: "claude-code", ClaudeCodePath: ""}
+	manager := NewManager(store, nil, cfg)
 
 	// Create session
 	req := CreateSessionRequest{
@@ -57,7 +61,8 @@ func TestSessionManager_GetSession(t *testing.T) {
 func TestSessionManager_ListSessions(t *testing.T) {
 	// Setup
 	store := NewMemoryStore()
-	manager := NewManager(store)
+	cfg := &config.Config{ClaudeCodeCommand: "claude-code", ClaudeCodePath: ""}
+	manager := NewManager(store, nil, cfg)
 
 	// Initially empty
 	sessions, err := manager.ListSessions()
@@ -83,7 +88,8 @@ func TestSessionManager_ListSessions(t *testing.T) {
 func TestSessionManager_DeleteSession(t *testing.T) {
 	// Setup
 	store := NewMemoryStore()
-	manager := NewManager(store)
+	cfg := &config.Config{ClaudeCodeCommand: "claude-code", ClaudeCodePath: ""}
+	manager := NewManager(store, nil, cfg)
 
 	// Create session
 	req := CreateSessionRequest{
@@ -112,7 +118,8 @@ func TestSessionManager_DeleteSession(t *testing.T) {
 func TestSessionManager_Subscribe(t *testing.T) {
 	// Setup
 	store := NewMemoryStore()
-	manager := NewManager(store)
+	cfg := &config.Config{ClaudeCodeCommand: "claude-code", ClaudeCodePath: ""}
+	manager := NewManager(store, nil, cfg)
 
 	// Create session
 	req := CreateSessionRequest{
@@ -152,7 +159,8 @@ func TestSessionManager_Subscribe(t *testing.T) {
 func TestSessionManager_InvalidWorkingDir(t *testing.T) {
 	// Setup
 	store := NewMemoryStore()
-	manager := NewManager(store)
+	cfg := &config.Config{ClaudeCodeCommand: "claude-code", ClaudeCodePath: ""}
+	manager := NewManager(store, nil, cfg)
 
 	// Try to create session with relative path
 	req := CreateSessionRequest{

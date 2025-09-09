@@ -185,7 +185,7 @@ func (c *Client) writePump() {
 			return
 		}
 	}
-	
+
 	// Channel closed, send close message
 	_ = c.conn.WriteMessage(websocket.CloseMessage, []byte{})
 }

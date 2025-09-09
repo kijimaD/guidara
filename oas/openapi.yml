@@ -4,7 +4,7 @@ info:
   description: Claude Code Session Management API
   version: 1.0.0
 servers:
-  - url: http://localhost:8080
+  - url: http://localhost:8010
     description: Development server
 
 paths:

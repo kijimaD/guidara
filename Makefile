@@ -54,7 +54,7 @@ production: tools-install generate frontend-install frontend-build build ## 本�
 	@echo "本番用ビルドが完了しました！"
 	@echo "バイナリ: ./bin/guidara"
 	@echo "起動: ./bin/guidara"
-	@echo "アクセス: http://localhost:8080"
+	@echo "アクセス: http://localhost:8010"
 
 .PHONY: dev-server
 dev-server: generate ## 開発用バックエンドサーバーを起動
@@ -63,7 +63,7 @@ dev-server: generate ## 開発用バックエンドサーバーを起動
 .PHONY: dev
 dev: ## 開発環境を起動（フロントエンド + バックエンド並行実行）
 	@echo "開発環境を起動中..."
-	@echo "バックエンド: http://localhost:8080"
+	@echo "バックエンド: http://localhost:8010"
 	@echo "フロントエンド: http://localhost:3000"
 	@echo "Ctrl+C で停止"
 	make -j2 dev-server frontend-dev

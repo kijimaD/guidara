@@ -7,20 +7,46 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
-
-	"guidara/internal/session"
 )
 
-// ClaudeProcessManager interface defines methods for managing Claude Code processes
-type ClaudeProcessManager interface {
-	Start(workingDir string) (*ClaudeProcess, error)
-	Stop(process *ClaudeProcess) error
-	SendInput(process *ClaudeProcess, data string) error
-	ResizeTerminal(process *ClaudeProcess, cols, rows int) error
+// Status represents the current state of a process
+type Status string
+
+const (
+	// StatusStarting indicates the process is initializing
+	StatusStarting Status = "starting"
+	// StatusIdle indicates the process is idle and ready for input
+	StatusIdle Status = "idle"
+	// StatusAIRunning indicates the AI is processing
+	StatusAIRunning Status = "ai_running"
+	// StatusWaitingInput indicates the process is waiting for user input
+	StatusWaitingInput Status = "waiting_input"
+	// StatusError indicates the process has encountered an error
+	StatusError Status = "error"
+	// StatusTerminated indicates the process has been terminated
+	StatusTerminated Status = "terminated"
+)
+
+// Interface defines the methods for interacting with a Claude Code process
+type Interface interface {
+	GetID() string
+	GetStatus() Status
+	GetOutputChan() <-chan string
+	GetStatusChan() <-chan Status
+	GetErrorChan() <-chan error
+}
+
+// Manager interface defines methods for managing Claude Code processes
+type Manager interface {
+	Start(workingDir, command, execPath string) (Interface, error)
+	Stop(process Interface) error
+	SendInput(process Interface, data string) error
+	ResizeTerminal(process Interface, cols, rows int) error
 }
 
 // ClaudeProcess represents a running Claude Code process
@@ -28,33 +54,69 @@ type ClaudeProcess struct {
 	ID          string
 	Cmd         *exec.Cmd
 	PTY         *os.File
-	Status      session.Status
+	Status      Status
 	OutputChan  chan string
-	StatusChan  chan session.Status
+	StatusChan  chan Status
 	ErrorChan   chan error
 	InputWriter io.Writer
 	cancel      context.CancelFunc
 	mutex       sync.RWMutex
 }
 
-// DefaultClaudeProcessManager implements ClaudeProcessManager
-type DefaultClaudeProcessManager struct {
-	ptyHandler PTYHandler
+// GetID returns the process ID
+func (p *ClaudeProcess) GetID() string {
+	return p.ID
 }
 
-// NewClaudeProcessManager creates a new Claude process manager
-func NewClaudeProcessManager(ptyHandler PTYHandler) *DefaultClaudeProcessManager {
-	return &DefaultClaudeProcessManager{
+// GetStatus returns the current process status
+func (p *ClaudeProcess) GetStatus() Status {
+	p.mutex.RLock()
+	defer p.mutex.RUnlock()
+	return p.Status
+}
+
+// GetOutputChan returns the output channel
+func (p *ClaudeProcess) GetOutputChan() <-chan string {
+	return p.OutputChan
+}
+
+// GetStatusChan returns the status channel
+func (p *ClaudeProcess) GetStatusChan() <-chan Status {
+	return p.StatusChan
+}
+
+// GetErrorChan returns the error channel
+func (p *ClaudeProcess) GetErrorChan() <-chan error {
+	return p.ErrorChan
+}
+
+// DefaultManager implements Manager
+type DefaultManager struct {
+	ptyHandler PTYHandler
+	processes  map[string]*ClaudeProcess
+	mutex      sync.RWMutex
+}
+
+// NewManager creates a new Claude process manager
+func NewManager(ptyHandler PTYHandler) *DefaultManager {
+	return &DefaultManager{
 		ptyHandler: ptyHandler,
+		processes:  make(map[string]*ClaudeProcess),
 	}
 }
 
 // Start starts a new Claude Code process
-func (m *DefaultClaudeProcessManager) Start(workingDir string) (*ClaudeProcess, error) {
+func (m *DefaultManager) Start(workingDir, command, execPath string) (Interface, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 
+	// Determine the command to run
+	cmdPath := command
+	if execPath != "" {
+		cmdPath = filepath.Join(execPath, command)
+	}
+
 	// Create Claude Code command
-	cmd := exec.CommandContext(ctx, "claude", "code")
+	cmd := exec.CommandContext(ctx, cmdPath)
 	cmd.Dir = workingDir
 
 	// Set environment variables
@@ -75,13 +137,18 @@ func (m *DefaultClaudeProcessManager) Start(workingDir string) (*ClaudeProcess, 
 		ID:          fmt.Sprintf("claude-%d", cmd.Process.Pid),
 		Cmd:         cmd,
 		PTY:         ptmx,
-		Status:      session.StatusStarting,
+		Status:      StatusStarting,
 		OutputChan:  make(chan string, 1000),
-		StatusChan:  make(chan session.Status, 10),
+		StatusChan:  make(chan Status, 10),
 		ErrorChan:   make(chan error, 10),
 		InputWriter: ptmx,
 		cancel:      cancel,
 	}
+
+	// Store process in manager
+	m.mutex.Lock()
+	m.processes[process.ID] = process
+	m.mutex.Unlock()
 
 	// Start output monitoring
 	go m.monitorOutput(process)
@@ -91,42 +158,56 @@ func (m *DefaultClaudeProcessManager) Start(workingDir string) (*ClaudeProcess, 
 }
 
 // Stop terminates a Claude Code process
-func (m *DefaultClaudeProcessManager) Stop(process *ClaudeProcess) error {
-	process.mutex.Lock()
-	defer process.mutex.Unlock()
+func (m *DefaultManager) Stop(process Interface) error {
+	// Cast to concrete type to access internal fields
+	claudeProcess, ok := process.(*ClaudeProcess)
+	if !ok {
+		return fmt.Errorf("invalid process type")
+	}
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	// Remove from processes map
+	delete(m.processes, claudeProcess.ID)
+	claudeProcess.mutex.Lock()
+	defer claudeProcess.mutex.Unlock()
 
 	// Cancel context to stop monitoring goroutines
-	if process.cancel != nil {
-		process.cancel()
+	if claudeProcess.cancel != nil {
+		claudeProcess.cancel()
 	}
 
 	// Close PTY
-	if err := m.ptyHandler.Close(process.PTY); err != nil {
+	if err := m.ptyHandler.Close(claudeProcess.PTY); err != nil {
 		return fmt.Errorf("failed to close PTY: %w", err)
 	}
 
 	// Terminate process if still running
-	if process.Cmd.Process != nil {
-		if err := process.Cmd.Process.Kill(); err != nil {
+	if claudeProcess.Cmd.Process != nil {
+		if err := claudeProcess.Cmd.Process.Kill(); err != nil {
 			return fmt.Errorf("failed to kill process: %w", err)
 		}
 	}
 
 	// Close channels
-	close(process.OutputChan)
-	close(process.StatusChan)
-	close(process.ErrorChan)
+	close(claudeProcess.OutputChan)
+	close(claudeProcess.StatusChan)
+	close(claudeProcess.ErrorChan)
 
-	process.Status = session.StatusTerminated
+	claudeProcess.Status = StatusTerminated
 	return nil
 }
 
 // SendInput sends input to the Claude Code process
-func (m *DefaultClaudeProcessManager) SendInput(process *ClaudeProcess, data string) error {
-	process.mutex.Lock()
-	defer process.mutex.Unlock()
+func (m *DefaultManager) SendInput(process Interface, data string) error {
+	claudeProcess, ok := process.(*ClaudeProcess)
+	if !ok {
+		return fmt.Errorf("invalid process type")
+	}
+	claudeProcess.mutex.Lock()
+	defer claudeProcess.mutex.Unlock()
 
-	if process.Status == session.StatusTerminated {
+	if claudeProcess.Status == StatusTerminated {
 		return fmt.Errorf("cannot send input to terminated process")
 	}
 
@@ -135,7 +216,7 @@ func (m *DefaultClaudeProcessManager) SendInput(process *ClaudeProcess, data str
 		data += "\n"
 	}
 
-	_, err := process.InputWriter.Write([]byte(data))
+	_, err := claudeProcess.InputWriter.Write([]byte(data))
 	if err != nil {
 		return fmt.Errorf("failed to write input: %w", err)
 	}
@@ -144,19 +225,23 @@ func (m *DefaultClaudeProcessManager) SendInput(process *ClaudeProcess, data str
 }
 
 // ResizeTerminal resizes the terminal for the Claude Code process
-func (m *DefaultClaudeProcessManager) ResizeTerminal(process *ClaudeProcess, cols, rows int) error {
-	process.mutex.Lock()
-	defer process.mutex.Unlock()
+func (m *DefaultManager) ResizeTerminal(process Interface, cols, rows int) error {
+	claudeProcess, ok := process.(*ClaudeProcess)
+	if !ok {
+		return fmt.Errorf("invalid process type")
+	}
+	claudeProcess.mutex.Lock()
+	defer claudeProcess.mutex.Unlock()
 
-	if process.Status == session.StatusTerminated {
+	if claudeProcess.Status == StatusTerminated {
 		return fmt.Errorf("cannot resize terminated process terminal")
 	}
 
-	return m.ptyHandler.SetSize(process.PTY, cols, rows)
+	return m.ptyHandler.SetSize(claudeProcess.PTY, cols, rows)
 }
 
 // monitorOutput monitors output from the Claude Code process
-func (m *DefaultClaudeProcessManager) monitorOutput(process *ClaudeProcess) {
+func (m *DefaultManager) monitorOutput(process *ClaudeProcess) {
 	scanner := bufio.NewScanner(process.PTY)
 	for scanner.Scan() {
 		line := scanner.Text()
@@ -177,22 +262,22 @@ func (m *DefaultClaudeProcessManager) monitorOutput(process *ClaudeProcess) {
 }
 
 // monitorStatus monitors the status of the Claude Code process
-func (m *DefaultClaudeProcessManager) monitorStatus(process *ClaudeProcess) {
+func (m *DefaultManager) monitorStatus(process *ClaudeProcess) {
 	// Patterns to detect different states
-	patterns := map[*regexp.Regexp]session.Status{
-		regexp.MustCompile(`Claude Code is ready`):                session.StatusIdle,
-		regexp.MustCompile(`I'm working on your request`):         session.StatusAIRunning,
-		regexp.MustCompile(`What would you like me to help with`): session.StatusWaitingInput,
-		regexp.MustCompile(`ERROR|FATAL|Failed`):                  session.StatusError,
+	patterns := map[*regexp.Regexp]Status{
+		regexp.MustCompile(`Claude Code is ready`):                StatusIdle,
+		regexp.MustCompile(`I'm working on your request`):         StatusAIRunning,
+		regexp.MustCompile(`What would you like me to help with`): StatusWaitingInput,
+		regexp.MustCompile(`ERROR|FATAL|Failed`):                  StatusError,
 	}
 
 	// Set initial status after startup delay
 	time.AfterFunc(2*time.Second, func() {
 		process.mutex.Lock()
-		if process.Status == session.StatusStarting {
-			process.Status = session.StatusIdle
+		if process.Status == StatusStarting {
+			process.Status = StatusIdle
 			select {
-			case process.StatusChan <- session.StatusIdle:
+			case process.StatusChan <- StatusIdle:
 			default:
 			}
 		}
@@ -222,9 +307,9 @@ func (m *DefaultClaudeProcessManager) monitorStatus(process *ClaudeProcess) {
 			// Timeout - check if process is still alive
 			if process.Cmd.ProcessState != nil && process.Cmd.ProcessState.Exited() {
 				process.mutex.Lock()
-				process.Status = session.StatusTerminated
+				process.Status = StatusTerminated
 				select {
-				case process.StatusChan <- session.StatusTerminated:
+				case process.StatusChan <- StatusTerminated:
 				default:
 				}
 				process.mutex.Unlock()
@@ -234,18 +319,11 @@ func (m *DefaultClaudeProcessManager) monitorStatus(process *ClaudeProcess) {
 	}
 }
 
-// GetStatus safely gets the current process status
-func (p *ClaudeProcess) GetStatus() session.Status {
-	p.mutex.RLock()
-	defer p.mutex.RUnlock()
-	return p.Status
-}
-
 // IsRunning returns true if the process is still running
 func (p *ClaudeProcess) IsRunning() bool {
 	p.mutex.RLock()
 	defer p.mutex.RUnlock()
 
-	return p.Status != session.StatusTerminated &&
+	return p.Status != StatusTerminated &&
 		(p.Cmd.ProcessState == nil || !p.Cmd.ProcessState.Exited())
 }

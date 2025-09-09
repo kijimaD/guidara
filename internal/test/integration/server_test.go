@@ -22,8 +22,8 @@ import (
 func TestSessionAPIIntegration(t *testing.T) {
 	// Setup
 	store := session.NewMemoryStore()
-	sessionManager := session.NewManager(store)
-	cfg := &config.Config{Host: "localhost", Port: 8080}
+	cfg := &config.Config{Host: "localhost", Port: 8010}
+	sessionManager := session.NewManager(store, nil, cfg)
 	srv := server.NewGin(cfg, sessionManager)
 
 	// Test: Create session
@@ -115,8 +115,8 @@ func TestSessionAPIIntegration(t *testing.T) {
 func TestSessionAPIErrorHandling(t *testing.T) {
 	// Setup
 	store := session.NewMemoryStore()
-	sessionManager := session.NewManager(store)
-	cfg := &config.Config{Host: "localhost", Port: 8080}
+	cfg := &config.Config{Host: "localhost", Port: 8010}
+	sessionManager := session.NewManager(store, nil, cfg)
 	srv := server.NewGin(cfg, sessionManager)
 
 	// Test: Get non-existent session
@@ -151,4 +151,3 @@ func TestSessionAPIErrorHandling(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "bad_request", errorResponse["error"])
 }
-

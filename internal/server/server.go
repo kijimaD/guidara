@@ -48,6 +48,10 @@ func NewGin(cfg *config.Config, sessionManager session.Manager) *Server {
 	// Register WebSocket endpoint
 	router.GET("/ws", gin.WrapH(http.HandlerFunc(hub.HandleWebSocket)))
 
+	// Serve static files
+	router.Static("/static", "./static")
+	router.StaticFile("/", "./static/index.html")
+
 	return server
 }
 

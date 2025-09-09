@@ -26,15 +26,15 @@ const (
 
 // Session represents a Claude Code session
 type Session struct {
-	ID           string                       `json:"id"`
-	DisplayName  string                       `json:"displayName"`
-	WorkingDir   string                       `json:"workingDir"`
+	ID           string                `json:"id"`
+	DisplayName  string                `json:"displayName"`
+	WorkingDir   string                `json:"workingDir"`
 	Status       Status                `json:"status"`
-	CreatedAt    time.Time                    `json:"createdAt"`
-	LastActivity time.Time                    `json:"lastActivityAt"`
-	Process      *ClaudeProcess               `json:"-"`
+	CreatedAt    time.Time             `json:"createdAt"`
+	LastActivity time.Time             `json:"lastActivityAt"`
+	Process      Process               `json:"-"`
 	Subscribers  map[string]chan Event `json:"-"`
-	mutex        sync.RWMutex                 `json:"-"`
+	mutex        sync.RWMutex          `json:"-"`
 }
 
 // Event represents an event from a session
@@ -127,6 +127,20 @@ func (s *Session) Unsubscribe(subscriberID string) {
 	if ch, exists := s.Subscribers[subscriberID]; exists {
 		close(ch)
 		delete(s.Subscribers, subscriberID)
+	}
+}
+
+// BroadcastEvent sends an event to all subscribers
+func (s *Session) BroadcastEvent(event Event) {
+	s.mutex.RLock()
+	defer s.mutex.RUnlock()
+
+	for _, ch := range s.Subscribers {
+		select {
+		case ch <- event:
+		default:
+			// Non-blocking send, skip if channel is full
+		}
 	}
 }
 

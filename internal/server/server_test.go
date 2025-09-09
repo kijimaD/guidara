@@ -18,12 +18,12 @@ import (
 func TestNewGin(t *testing.T) {
 	cfg := &config.Config{
 		Host: "localhost",
-		Port: 8080,
+		Port: 8010,
 	}
 
 	// Create memory storage and session manager
 	store := session.NewMemoryStore()
-	sessionManager := session.NewManager(store)
+	sessionManager := session.NewManager(store, nil, cfg)
 
 	server := NewGin(cfg, sessionManager)
 	assert.NotNil(t, server)
@@ -32,10 +32,10 @@ func TestNewGin(t *testing.T) {
 }
 
 func TestGetSessions(t *testing.T) {
-	cfg := &config.Config{Host: "localhost", Port: 8080}
+	cfg := &config.Config{Host: "localhost", Port: 8010}
 
 	store := session.NewMemoryStore()
-	sessionManager := session.NewManager(store)
+	sessionManager := session.NewManager(store, nil, cfg)
 
 	server := NewGin(cfg, sessionManager)
 
@@ -52,10 +52,10 @@ func TestGetSessions(t *testing.T) {
 }
 
 func TestCreateSession(t *testing.T) {
-	cfg := &config.Config{Host: "localhost", Port: 8080}
+	cfg := &config.Config{Host: "localhost", Port: 8010}
 
 	store := session.NewMemoryStore()
-	sessionManager := session.NewManager(store)
+	sessionManager := session.NewManager(store, nil, cfg)
 
 	server := NewGin(cfg, sessionManager)
 
@@ -80,10 +80,10 @@ func TestCreateSession(t *testing.T) {
 }
 
 func TestGetSession(t *testing.T) {
-	cfg := &config.Config{Host: "localhost", Port: 8080}
+	cfg := &config.Config{Host: "localhost", Port: 8010}
 
 	store := session.NewMemoryStore()
-	sessionManager := session.NewManager(store)
+	sessionManager := session.NewManager(store, nil, cfg)
 
 	server := NewGin(cfg, sessionManager)
 
@@ -108,10 +108,10 @@ func TestGetSession(t *testing.T) {
 }
 
 func TestDeleteSession(t *testing.T) {
-	cfg := &config.Config{Host: "localhost", Port: 8080}
+	cfg := &config.Config{Host: "localhost", Port: 8010}
 
 	store := session.NewMemoryStore()
-	sessionManager := session.NewManager(store)
+	sessionManager := session.NewManager(store, nil, cfg)
 
 	server := NewGin(cfg, sessionManager)
 

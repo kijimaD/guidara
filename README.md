@@ -1131,7 +1131,7 @@ func (m *MockPTY) Read(p []byte) (n int, err error) {
     if m.ShouldError {
         return 0, errors.New("mock error")
     }
-    
+
     copy(p, m.ReadData)
     return len(m.ReadData), nil
 }
@@ -1179,22 +1179,22 @@ func CalculateNextStatus(current SessionStatus, event string, output []byte) (Se
         if current == StatusStarting {
             return StatusRunning, "Process successfully started"
         }
-        
+
     case "output_received":
         outputStr := string(output)
         switch {
         case strings.Contains(outputStr, "Enter your request:"):
             return StatusWaiting, "Waiting for user input"
         case strings.Contains(outputStr, "Processing..."):
-            return StatusRunning, "Processing user request"  
+            return StatusRunning, "Processing user request"
         case strings.Contains(outputStr, "Error:"):
             return StatusError, "Claude Code error detected"
         }
-        
+
     case "process_exited":
         return StatusStopped, "Process terminated"
     }
-    
+
     return current, ""
 }
 
@@ -1224,7 +1224,7 @@ func TestStatusTransitions(t *testing.T) {
             reason:   "Waiting for user input",
         },
     }
-    
+
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             status, reason := CalculateNextStatus(tt.current, tt.event, tt.output)
@@ -1301,18 +1301,18 @@ func (pm *ProcessManager) terminateSession(session *ClaudeSession) error {
 func TestTerminateSession(t *testing.T) {
     mockClock := &MockClock{Timers: make(map[time.Duration]chan time.Time)}
     config := ManagerConfig{ShutdownTimeout: 5 * time.Second}
-    
+
     pm := &ProcessManager{
         config: config,
         clock:  mockClock,
     }
-    
+
     // セッション終了開始
     go pm.terminateSession(session)
-    
+
     // タイムアウトをトリガー
     mockClock.Trigger(5 * time.Second)
-    
+
     // プロセスが強制終了されることを確認
     assert.True(t, session.wasKilled)
 }
@@ -1339,7 +1339,7 @@ func TestErrorScenarios(t *testing.T) {
             expectState: StatusError,
         },
         {
-            name: "WebSocket送信エラー", 
+            name: "WebSocket送信エラー",
             setupError: func(pty *MockPTY, hub *MockWebSocketHub) {
                 hub.ShouldFailBroadcast = true
             },
@@ -1356,24 +1356,24 @@ func TestErrorScenarios(t *testing.T) {
             expectState: StatusStopped,
         },
     }
-    
+
     for _, scenario := range scenarios {
         t.Run(scenario.name, func(t *testing.T) {
             // モック準備
             mockPTY := &MockPTY{}
             mockHub := &MockWebSocketHub{}
             scenario.setupError(mockPTY, mockHub)
-            
+
             // セッション作成
             session := NewClaudeSession("test", mockPTY, mockHub)
-            
+
             // エラー発生の監視
             errorOccurred := make(chan error, 1)
             go func() {
                 err := session.Run()
                 errorOccurred <- err
             }()
-            
+
             // エラーと状態の確認
             select {
             case err := <-errorOccurred:
@@ -1422,11 +1422,11 @@ function updateSessionStatus(
       const transition = STATUS_TRANSITIONS.find(
         t => t.from === session.status && t.to === newStatus
       );
-      
+
       if (transition && !transition.allowed) {
         throw new Error(`Invalid status transition: ${session.status} -> ${newStatus}`);
       }
-      
+
       return { ...session, status: newStatus };
     }
     return session;
@@ -1439,16 +1439,16 @@ describe('SessionStatusUpdate', () => {
     const sessions: Session[] = [
       { id: '1', status: 'starting', displayName: 'test' }
     ];
-    
+
     const updated = updateSessionStatus(sessions, '1', 'running');
     expect(updated[0].status).toBe('running');
   });
-  
+
   it('無効な状態遷移を拒否', () => {
     const sessions: Session[] = [
       { id: '1', status: 'stopped', displayName: 'test' }
     ];
-    
+
     expect(() => {
       updateSessionStatus(sessions, '1', 'starting');
     }).toThrow('Invalid status transition: stopped -> starting');
@@ -1467,35 +1467,35 @@ func TestSessionPropertiesWithQuickCheck(t *testing.T) {
         if len(sessionId) == 0 || len(workingDir) == 0 {
             return true // 無効入力はスキップ
         }
-        
+
         mockPTY := &MockPTY{}
         mockHub := &MockWebSocketHub{}
-        
+
         session := NewClaudeSession(sessionId, mockPTY, mockHub)
         return session.ID == sessionId
     }
-    
+
     if err := quick.Check(property, nil); err != nil {
         t.Error(err)
     }
-    
+
     // プロパティ：状態遷移の一貫性
     statusProperty := func(events []string) bool {
         session := NewClaudeSession("test", &MockPTY{}, &MockWebSocketHub{})
-        
+
         for _, event := range events {
             oldStatus := session.Status
             newStatus, _ := CalculateNextStatus(oldStatus, event, []byte(""))
-            
+
             // 不変条件：stopped状態からは他の状態に遷移できない
             if oldStatus == StatusStopped && newStatus != StatusStopped {
                 return false
             }
         }
-        
+
         return true
     }
-    
+
     if err := quick.Check(statusProperty, nil); err != nil {
         t.Error(err)
     }
@@ -1515,27 +1515,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-      
+
       # 1. 静的解析
       - name: Run static analysis
         run: |
           golangci-lint run
           npm run lint
-          
+
       # 2. 単体テスト（カバレッジ90%以上必須）
       - name: Unit tests with coverage
         run: |
           go test -coverprofile=coverage.out ./...
           go tool cover -func=coverage.out | grep "total:" | awk '{if($3+0 < 90) exit 1}'
-          
+
       # 3. 統合テスト
       - name: Integration tests
         run: go test -tags=integration ./test/integration/...
-        
+
       # 4. プロパティテスト
-      - name: Property-based tests  
+      - name: Property-based tests
         run: go test -tags=property ./test/property/...
-        
+
       # 5. テストが失敗したらデプロイブロック
       - name: Quality gate check
         run: |

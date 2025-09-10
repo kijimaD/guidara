@@ -9,8 +9,12 @@ run: ## 実行する
 	go run .
 
 .PHONY: test
-test: ## テストを実行する
+test: ## テストを実行する（統合テスト除く）
 	go test -v -cover -shuffle=on ./...
+
+.PHONY: test-integration
+test-integration: ## 統合テストを実行する(実際のClaude Codeを使用するのでAPIコストが発生する可能性がある)
+	go test -tags=integration -v ./...
 
 .PHONY: fmt
 fmt: ## フォーマットする
@@ -49,16 +53,16 @@ frontend-build: ## フロントエンドを本番用にビルド
 frontend-dev: ## フロントエンド開発サーバを起動（ポート3000）
 	cd frontend && npm run dev
 
+.PHONY: api-dev
+api-dev: generate ## 開発用バックエンドサーバーを起動
+	go run .
+
 .PHONY: production
 production: tools-install generate frontend-install frontend-build build ## 本番用ビルド（フロントエンド + バックエンド統合）
 	@echo "本番用ビルドが完了しました！"
 	@echo "バイナリ: ./bin/guidara"
 	@echo "起動: ./bin/guidara"
 	@echo "アクセス: http://localhost:8010"
-
-.PHONY: dev-server
-dev-server: generate ## 開発用バックエンドサーバーを起動
-	go run .
 
 .PHONY: dev
 dev: ## 開発環境を起動（フロントエンド + バックエンド並行実行）

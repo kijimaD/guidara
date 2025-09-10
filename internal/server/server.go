@@ -5,25 +5,25 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"guidara/internal/claude"
 	"guidara/internal/config"
-	"guidara/internal/generated"
-	"guidara/internal/session"
-	"guidara/internal/websocket"
 )
 
 // Server represents the HTTP server
 type Server struct {
-	cfg            *config.Config
-	Router         *gin.Engine
-	sessionManager session.Manager
-	websocketHub   *websocket.Hub
+	cfg       *config.Config
+	Router    *gin.Engine
+	claudeAPI claude.APIExecutorInterface
 }
 
 // NewGin creates a new Gin server with the provided configuration
-func NewGin(cfg *config.Config, sessionManager session.Manager) *Server {
+func NewGin(cfg *config.Config) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 
@@ -31,22 +31,19 @@ func NewGin(cfg *config.Config, sessionManager session.Manager) *Server {
 	router.Use(gin.Logger())
 	router.Use(gin.Recovery())
 
-	// Create WebSocket hub
-	hub := websocket.NewHub(sessionManager)
-	go hub.Run()
-
 	server := &Server{
-		cfg:            cfg,
-		Router:         router,
-		sessionManager: sessionManager,
-		websocketHub:   hub,
+		cfg:       cfg,
+		Router:    router,
+		claudeAPI: claude.NewAPIExecutor(cfg),
 	}
 
-	// Register API handlers
-	generated.RegisterHandlers(router, server)
+	// Register Claude API endpoint
+	router.POST("/api/claude/query", server.ClaudeQuery)
 
-	// Register WebSocket endpoint
-	router.GET("/ws", gin.WrapH(http.HandlerFunc(hub.HandleWebSocket)))
+	// Health check endpoint
+	router.GET("/health", func(c *gin.Context) {
+		c.JSON(200, gin.H{"status": "ok", "service": "guidara"})
+	})
 
 	// Serve static files
 	router.Static("/static", "./static")
@@ -61,99 +58,56 @@ func (s *Server) Start(_ context.Context) error {
 	return http.ListenAndServe(addr, s.Router)
 }
 
-// GetSessions returns all active sessions
-func (s *Server) GetSessions(c *gin.Context) {
-	sessions, err := s.sessionManager.ListSessions()
-	if err != nil {
-		c.JSON(500, gin.H{"error": "internal_server_error", "message": err.Error()})
-		return
-	}
-
-	c.JSON(200, sessions)
-}
-
-// CreateSession creates a new session
-func (s *Server) CreateSession(c *gin.Context) {
-	var req session.CreateSessionRequest
+// ClaudeQuery handles Claude Code API queries
+func (s *Server) ClaudeQuery(c *gin.Context) {
+	var req claude.QueryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(400, gin.H{"error": "bad_request", "message": err.Error()})
 		return
 	}
 
-	sess, err := s.sessionManager.CreateSession(req)
+	// Validate session ID format if provided
+	if !s.claudeAPI.ValidateSessionID(req.SessionID) {
+		c.JSON(400, gin.H{"error": "bad_request", "message": "invalid session ID format"})
+		return
+	}
+
+	// Set default output format
+	if req.OutputFormat == "" {
+		req.OutputFormat = "json"
+	}
+
+	// Set default working directory to current directory if not provided
+	if req.WorkingDir == "" {
+		if cwd, err := os.Getwd(); err == nil {
+			req.WorkingDir = cwd
+		} else {
+			req.WorkingDir = "/tmp"
+		}
+	}
+
+	// Ensure working directory is absolute
+	if !filepath.IsAbs(req.WorkingDir) {
+		if abs, err := filepath.Abs(req.WorkingDir); err == nil {
+			req.WorkingDir = abs
+		} else {
+			req.WorkingDir = "/tmp"
+		}
+	}
+
+	// Execute Claude Code query with timeout
+	timeout := 2 * time.Minute
+	response, err := s.claudeAPI.ExecuteWithTimeout(req, timeout)
 	if err != nil {
 		c.JSON(500, gin.H{"error": "internal_server_error", "message": err.Error()})
 		return
 	}
 
-	c.JSON(201, sess)
-}
-
-// DeleteSession removes a session
-func (s *Server) DeleteSession(c *gin.Context, sessionID string) {
-	if err := s.sessionManager.DeleteSession(sessionID); err != nil {
-		if err.Error() == fmt.Sprintf("session not found: %s", sessionID) {
-			c.JSON(404, gin.H{"error": "not_found", "message": err.Error()})
-			return
-		}
-		c.JSON(500, gin.H{"error": "internal_server_error", "message": err.Error()})
+	// Return the Claude Code response
+	if response.IsError {
+		c.JSON(400, response)
 		return
 	}
 
-	c.Status(204)
-}
-
-// GetSession returns details of a specific session
-func (s *Server) GetSession(c *gin.Context, sessionID string) {
-	sess, err := s.sessionManager.GetSession(sessionID)
-	if err != nil {
-		if err.Error() == fmt.Sprintf("session not found: %s", sessionID) {
-			c.JSON(404, gin.H{"error": "not_found", "message": err.Error()})
-			return
-		}
-		c.JSON(500, gin.H{"error": "internal_server_error", "message": err.Error()})
-		return
-	}
-
-	c.JSON(200, sess)
-}
-
-// SendInput sends input to a session
-func (s *Server) SendInput(c *gin.Context, sessionID string) {
-	var req session.InputRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(400, gin.H{"error": "bad_request", "message": err.Error()})
-		return
-	}
-
-	if err := s.sessionManager.SendInput(sessionID, req.Data); err != nil {
-		if err.Error() == fmt.Sprintf("session not found: %s", sessionID) {
-			c.JSON(404, gin.H{"error": "not_found", "message": err.Error()})
-			return
-		}
-		c.JSON(500, gin.H{"error": "internal_server_error", "message": err.Error()})
-		return
-	}
-
-	c.Status(200)
-}
-
-// ResizeTerminal resizes a session's terminal
-func (s *Server) ResizeTerminal(c *gin.Context, sessionID string) {
-	var req session.ResizeRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(400, gin.H{"error": "bad_request", "message": err.Error()})
-		return
-	}
-
-	if err := s.sessionManager.ResizeTerminal(sessionID, req.Cols, req.Rows); err != nil {
-		if err.Error() == fmt.Sprintf("session not found: %s", sessionID) {
-			c.JSON(404, gin.H{"error": "not_found", "message": err.Error()})
-			return
-		}
-		c.JSON(500, gin.H{"error": "internal_server_error", "message": err.Error()})
-		return
-	}
-
-	c.Status(200)
+	c.JSON(200, response)
 }

@@ -1,8 +1,8 @@
 /* tslint:disable */
 /* eslint-disable */
 /**
- * Senrigan API
- * 監視カメラシステム Senrigan のAPI仕様
+ * Guidara API
+ * Claude Code Session Management API
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -26,398 +26,231 @@ import { BASE_PATH, COLLECTION_FORMATS, BaseAPI, RequiredError, operationServerM
 /**
  * 
  * @export
- * @interface CameraInfo
+ * @interface CreateSessionRequest
  */
-export interface CameraInfo {
+export interface CreateSessionRequest {
     /**
-     * カメラの一意識別子
+     * Human-readable session name
      * @type {string}
-     * @memberof CameraInfo
+     * @memberof CreateSessionRequest
      */
-    'id': string;
+    'displayName': string;
     /**
-     * カメラの表示名
+     * Working directory path
      * @type {string}
-     * @memberof CameraInfo
+     * @memberof CreateSessionRequest
      */
-    'name': string;
-    /**
-     * カメラデバイスのパス
-     * @type {string}
-     * @memberof CameraInfo
-     */
-    'device': string;
-    /**
-     * 
-     * @type {CameraSettings}
-     * @memberof CameraInfo
-     */
-    'settings': CameraSettings;
-    /**
-     * カメラの動作状態
-     * @type {string}
-     * @memberof CameraInfo
-     */
-    'status'?: CameraInfoStatusEnum;
-}
-
-export const CameraInfoStatusEnum = {
-    Active: 'active',
-    Inactive: 'inactive',
-    Error: 'error'
-} as const;
-
-export type CameraInfoStatusEnum = typeof CameraInfoStatusEnum[keyof typeof CameraInfoStatusEnum];
-
-/**
- * 
- * @export
- * @interface CameraSettings
- */
-export interface CameraSettings {
-    /**
-     * フレームレート（fps）
-     * @type {number}
-     * @memberof CameraSettings
-     */
-    'fps': number;
-    /**
-     * 画像の幅（ピクセル）
-     * @type {number}
-     * @memberof CameraSettings
-     */
-    'width': number;
-    /**
-     * 画像の高さ（ピクセル）
-     * @type {number}
-     * @memberof CameraSettings
-     */
-    'height': number;
+    'workingDir': string;
 }
 /**
  * 
  * @export
- * @interface CamerasResponse
+ * @interface InputRequest
  */
-export interface CamerasResponse {
+export interface InputRequest {
     /**
-     * カメラ情報の配列
-     * @type {Array<CameraInfo>}
-     * @memberof CamerasResponse
+     * Input data to send to session
+     * @type {string}
+     * @memberof InputRequest
      */
-    'cameras': Array<CameraInfo>;
+    'data': string;
 }
 /**
  * 
  * @export
- * @interface Config
+ * @interface ModelError
  */
-export interface Config {
+export interface ModelError {
     /**
-     * タイムラプス有効/無効
-     * @type {boolean}
-     * @memberof Config
-     */
-    'enabled'?: boolean;
-    /**
-     * 撮影間隔（秒）
+     * Error code
      * @type {string}
-     * @memberof Config
-     */
-    'capture_interval'?: string;
-    /**
-     * 動画更新間隔
-     * @type {string}
-     * @memberof Config
-     */
-    'update_interval'?: string;
-    /**
-     * 出力フォーマット
-     * @type {string}
-     * @memberof Config
-     */
-    'output_format'?: string;
-    /**
-     * 動画品質 (1-5)
-     * @type {number}
-     * @memberof Config
-     */
-    'quality'?: number;
-    /**
-     * 
-     * @type {Resolution}
-     * @memberof Config
-     */
-    'resolution'?: Resolution;
-    /**
-     * 最大フレームバッファサイズ
-     * @type {number}
-     * @memberof Config
-     */
-    'max_frame_buffer'?: number;
-    /**
-     * 保持期間（日数）
-     * @type {number}
-     * @memberof Config
-     */
-    'retention_days'?: number;
-}
-/**
- * 
- * @export
- * @interface ErrorResponse
- */
-export interface ErrorResponse {
-    /**
-     * エラーの種類
-     * @type {string}
-     * @memberof ErrorResponse
+     * @memberof ModelError
      */
     'error': string;
     /**
-     * エラーメッセージ
+     * Error message
      * @type {string}
-     * @memberof ErrorResponse
+     * @memberof ModelError
      */
     'message': string;
     /**
-     * エラーの詳細情報（開発用）
-     * @type {string}
-     * @memberof ErrorResponse
+     * Additional error details
+     * @type {object}
+     * @memberof ModelError
      */
-    'details'?: string;
+    'details'?: object;
 }
 /**
  * 
  * @export
- * @interface HealthResponse
+ * @interface ResizeRequest
  */
-export interface HealthResponse {
+export interface ResizeRequest {
     /**
-     * サーバーの稼働状況
-     * @type {string}
-     * @memberof HealthResponse
-     */
-    'status': HealthResponseStatusEnum;
-}
-
-export const HealthResponseStatusEnum = {
-    Healthy: 'healthy'
-} as const;
-
-export type HealthResponseStatusEnum = typeof HealthResponseStatusEnum[keyof typeof HealthResponseStatusEnum];
-
-/**
- * 
- * @export
- * @interface Resolution
- */
-export interface Resolution {
-    /**
-     * 幅（ピクセル）
+     * Number of columns
      * @type {number}
-     * @memberof Resolution
+     * @memberof ResizeRequest
      */
-    'width': number;
+    'cols': number;
     /**
-     * 高さ（ピクセル）
+     * Number of rows
      * @type {number}
-     * @memberof Resolution
+     * @memberof ResizeRequest
      */
-    'height': number;
+    'rows': number;
 }
 /**
  * 
  * @export
- * @interface ServerInfo
+ * @interface Session
  */
-export interface ServerInfo {
+export interface Session {
     /**
-     * サーバーのリッスンホスト
+     * Unique session identifier
      * @type {string}
-     * @memberof ServerInfo
+     * @memberof Session
      */
-    'host': string;
+    'id': string;
     /**
-     * サーバーのリッスンポート
-     * @type {number}
-     * @memberof ServerInfo
-     */
-    'port': number;
-}
-/**
- * 
- * @export
- * @interface StatusResponse
- */
-export interface StatusResponse {
-    /**
-     * タイムラプス機能有効/無効
-     * @type {boolean}
-     * @memberof StatusResponse
-     */
-    'enabled'?: boolean;
-    /**
-     * アクティブな映像ソース数
-     * @type {number}
-     * @memberof StatusResponse
-     */
-    'active_sources'?: number;
-    /**
-     * 総動画数
-     * @type {number}
-     * @memberof StatusResponse
-     */
-    'total_videos'?: number;
-    /**
-     * 使用ストレージ容量（バイト）
-     * @type {number}
-     * @memberof StatusResponse
-     */
-    'storage_used'?: number;
-    /**
-     * 現在録画中の動画ファイル名
+     * Human-readable session name
      * @type {string}
-     * @memberof StatusResponse
+     * @memberof Session
      */
-    'current_video'?: string;
+    'displayName': string;
     /**
-     * 現在のフレームバッファサイズ
-     * @type {number}
-     * @memberof StatusResponse
-     */
-    'frame_buffer_size'?: number;
-    /**
-     * 最後の動画更新時刻
+     * Working directory path
      * @type {string}
-     * @memberof StatusResponse
+     * @memberof Session
      */
-    'last_update'?: string;
-}
-/**
- * 
- * @export
- * @interface SystemStatusResponse
- */
-export interface SystemStatusResponse {
-    /**
-     * システムの動作状態
-     * @type {string}
-     * @memberof SystemStatusResponse
-     */
-    'status': SystemStatusResponseStatusEnum;
+    'workingDir': string;
     /**
      * 
-     * @type {ServerInfo}
-     * @memberof SystemStatusResponse
+     * @type {SessionStatus}
+     * @memberof Session
      */
-    'server': ServerInfo;
+    'status': SessionStatus;
     /**
-     * 設定されているカメラの台数
-     * @type {number}
-     * @memberof SystemStatusResponse
+     * Session creation timestamp
+     * @type {string}
+     * @memberof Session
      */
-    'cameras': number;
+    'createdAt': string;
+    /**
+     * Last activity timestamp
+     * @type {string}
+     * @memberof Session
+     */
+    'lastActivityAt'?: string;
 }
 
-export const SystemStatusResponseStatusEnum = {
-    Running: 'running',
-    Starting: 'starting',
-    Stopping: 'stopping'
-} as const;
-
-export type SystemStatusResponseStatusEnum = typeof SystemStatusResponseStatusEnum[keyof typeof SystemStatusResponseStatusEnum];
 
 /**
  * 
  * @export
- * @interface Video
+ * @enum {string}
  */
-export interface Video {
-    /**
-     * 作成日時
-     * @type {string}
-     * @memberof Video
-     */
-    'date': string;
-    /**
-     * ファイルパス
-     * @type {string}
-     * @memberof Video
-     */
-    'file_path': string;
-    /**
-     * ファイルサイズ（バイト）
-     * @type {number}
-     * @memberof Video
-     */
-    'file_size': number;
-    /**
-     * 動画時間
-     * @type {string}
-     * @memberof Video
-     */
-    'duration'?: string;
-    /**
-     * 総フレーム数
-     * @type {number}
-     * @memberof Video
-     */
-    'frame_count'?: number;
-    /**
-     * 録画開始時刻
-     * @type {string}
-     * @memberof Video
-     */
-    'start_time'?: string;
-    /**
-     * 録画終了時刻
-     * @type {string}
-     * @memberof Video
-     */
-    'end_time'?: string;
-    /**
-     * タイムラプス状態
-     * @type {string}
-     * @memberof Video
-     */
-    'status': VideoStatusEnum;
-    /**
-     * 結合された映像ソース数
-     * @type {number}
-     * @memberof Video
-     */
-    'source_count'?: number;
-}
 
-export const VideoStatusEnum = {
-    Recording: 'recording',
-    Completed: 'completed',
+export const SessionStatus = {
+    Starting: 'starting',
+    Idle: 'idle',
+    AiRunning: 'ai_running',
+    WaitingInput: 'waiting_input',
     Error: 'error',
-    Paused: 'paused'
+    Terminated: 'terminated'
 } as const;
 
-export type VideoStatusEnum = typeof VideoStatusEnum[keyof typeof VideoStatusEnum];
+export type SessionStatus = typeof SessionStatus[keyof typeof SessionStatus];
+
 
 
 /**
- * CameraApi - axios parameter creator
+ * SessionsApi - axios parameter creator
  * @export
  */
-export const CameraApiAxiosParamCreator = function (configuration?: Configuration) {
+export const SessionsApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * 指定されたカメラのMJPEGストリーミングを配信します
-         * @summary カメラMJPEGストリーム
-         * @param {string} cameraId カメラID
+         * 
+         * @summary Create a new session
+         * @param {CreateSessionRequest} createSessionRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getCameraStream: async (cameraId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'cameraId' is not null or undefined
-            assertParamExists('getCameraStream', 'cameraId', cameraId)
-            const localVarPath = `/api/cameras/{cameraId}/stream`
-                .replace(`{${"cameraId"}}`, encodeURIComponent(String(cameraId)));
+        createSession: async (createSessionRequest: CreateSessionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'createSessionRequest' is not null or undefined
+            assertParamExists('createSession', 'createSessionRequest', createSessionRequest)
+            const localVarPath = `/api/sessions`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createSessionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Delete session
+         * @param {string} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteSession: async (sessionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('deleteSession', 'sessionId', sessionId)
+            const localVarPath = `/api/sessions/{sessionId}`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Get session details
+         * @param {string} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSession: async (sessionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('getSession', 'sessionId', sessionId)
+            const localVarPath = `/api/sessions/{sessionId}`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -441,17 +274,13 @@ export const CameraApiAxiosParamCreator = function (configuration?: Configuratio
             };
         },
         /**
-         * 指定されたカメラのリアルタイムWebSocketストリーミングに接続します（将来実装）
-         * @summary カメラWebSocketストリーム
-         * @param {string} cameraId カメラID
+         * 
+         * @summary List all sessions
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getCameraWebSocket: async (cameraId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'cameraId' is not null or undefined
-            assertParamExists('getCameraWebSocket', 'cameraId', cameraId)
-            const localVarPath = `/api/cameras/{cameraId}/ws`
-                .replace(`{${"cameraId"}}`, encodeURIComponent(String(cameraId)));
+        getSessions: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/sessions`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -475,13 +304,20 @@ export const CameraApiAxiosParamCreator = function (configuration?: Configuratio
             };
         },
         /**
-         * 設定されているカメラの一覧を取得します
-         * @summary カメラ一覧取得
+         * 
+         * @summary Resize terminal
+         * @param {string} sessionId 
+         * @param {ResizeRequest} resizeRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getCameras: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/api/cameras`;
+        resizeTerminal: async (sessionId: string, resizeRequest: ResizeRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('resizeTerminal', 'sessionId', sessionId)
+            // verify required parameter 'resizeRequest' is not null or undefined
+            assertParamExists('resizeTerminal', 'resizeRequest', resizeRequest)
+            const localVarPath = `/api/sessions/{sessionId}/resize`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -489,15 +325,58 @@ export const CameraApiAxiosParamCreator = function (configuration?: Configuratio
                 baseOptions = configuration.baseOptions;
             }
 
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
 
     
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(resizeRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 
+         * @summary Send input to session
+         * @param {string} sessionId 
+         * @param {InputRequest} inputRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        sendInput: async (sessionId: string, inputRequest: InputRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('sendInput', 'sessionId', sessionId)
+            // verify required parameter 'inputRequest' is not null or undefined
+            assertParamExists('sendInput', 'inputRequest', inputRequest)
+            const localVarPath = `/api/sessions/{sessionId}/input`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(inputRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -508,559 +387,243 @@ export const CameraApiAxiosParamCreator = function (configuration?: Configuratio
 };
 
 /**
- * CameraApi - functional programming interface
+ * SessionsApi - functional programming interface
  * @export
  */
-export const CameraApiFp = function(configuration?: Configuration) {
-    const localVarAxiosParamCreator = CameraApiAxiosParamCreator(configuration)
+export const SessionsApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = SessionsApiAxiosParamCreator(configuration)
     return {
         /**
-         * 指定されたカメラのMJPEGストリーミングを配信します
-         * @summary カメラMJPEGストリーム
-         * @param {string} cameraId カメラID
+         * 
+         * @summary Create a new session
+         * @param {CreateSessionRequest} createSessionRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getCameraStream(cameraId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<File>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getCameraStream(cameraId, options);
+        async createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Session>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createSession(createSessionRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['CameraApi.getCameraStream']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.createSession']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 指定されたカメラのリアルタイムWebSocketストリーミングに接続します（将来実装）
-         * @summary カメラWebSocketストリーム
-         * @param {string} cameraId カメラID
+         * 
+         * @summary Delete session
+         * @param {string} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getCameraWebSocket(cameraId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getCameraWebSocket(cameraId, options);
+        async deleteSession(sessionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteSession(sessionId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['CameraApi.getCameraWebSocket']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.deleteSession']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 設定されているカメラの一覧を取得します
-         * @summary カメラ一覧取得
+         * 
+         * @summary Get session details
+         * @param {string} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getCameras(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CamerasResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getCameras(options);
+        async getSession(sessionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Session>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSession(sessionId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['CameraApi.getCameras']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.getSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary List all sessions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getSessions(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<Session>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSessions(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.getSessions']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Resize terminal
+         * @param {string} sessionId 
+         * @param {ResizeRequest} resizeRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async resizeTerminal(sessionId: string, resizeRequest: ResizeRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.resizeTerminal(sessionId, resizeRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.resizeTerminal']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 
+         * @summary Send input to session
+         * @param {string} sessionId 
+         * @param {InputRequest} inputRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async sendInput(sessionId: string, inputRequest: InputRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.sendInput(sessionId, inputRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.sendInput']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
 };
 
 /**
- * CameraApi - factory interface
+ * SessionsApi - factory interface
  * @export
  */
-export const CameraApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
-    const localVarFp = CameraApiFp(configuration)
+export const SessionsApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = SessionsApiFp(configuration)
     return {
         /**
-         * 指定されたカメラのMJPEGストリーミングを配信します
-         * @summary カメラMJPEGストリーム
-         * @param {string} cameraId カメラID
+         * 
+         * @summary Create a new session
+         * @param {CreateSessionRequest} createSessionRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getCameraStream(cameraId: string, options?: RawAxiosRequestConfig): AxiosPromise<File> {
-            return localVarFp.getCameraStream(cameraId, options).then((request) => request(axios, basePath));
+        createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<Session> {
+            return localVarFp.createSession(createSessionRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * 指定されたカメラのリアルタイムWebSocketストリーミングに接続します（将来実装）
-         * @summary カメラWebSocketストリーム
-         * @param {string} cameraId カメラID
+         * 
+         * @summary Delete session
+         * @param {string} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getCameraWebSocket(cameraId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
-            return localVarFp.getCameraWebSocket(cameraId, options).then((request) => request(axios, basePath));
+        deleteSession(sessionId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteSession(sessionId, options).then((request) => request(axios, basePath));
         },
         /**
-         * 設定されているカメラの一覧を取得します
-         * @summary カメラ一覧取得
+         * 
+         * @summary Get session details
+         * @param {string} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getCameras(options?: RawAxiosRequestConfig): AxiosPromise<CamerasResponse> {
-            return localVarFp.getCameras(options).then((request) => request(axios, basePath));
+        getSession(sessionId: string, options?: RawAxiosRequestConfig): AxiosPromise<Session> {
+            return localVarFp.getSession(sessionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary List all sessions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSessions(options?: RawAxiosRequestConfig): AxiosPromise<Array<Session>> {
+            return localVarFp.getSessions(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Resize terminal
+         * @param {string} sessionId 
+         * @param {ResizeRequest} resizeRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        resizeTerminal(sessionId: string, resizeRequest: ResizeRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.resizeTerminal(sessionId, resizeRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 
+         * @summary Send input to session
+         * @param {string} sessionId 
+         * @param {InputRequest} inputRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        sendInput(sessionId: string, inputRequest: InputRequest, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.sendInput(sessionId, inputRequest, options).then((request) => request(axios, basePath));
         },
     };
 };
 
 /**
- * CameraApi - object-oriented interface
+ * SessionsApi - object-oriented interface
  * @export
- * @class CameraApi
+ * @class SessionsApi
  * @extends {BaseAPI}
  */
-export class CameraApi extends BaseAPI {
+export class SessionsApi extends BaseAPI {
     /**
-     * 指定されたカメラのMJPEGストリーミングを配信します
-     * @summary カメラMJPEGストリーム
-     * @param {string} cameraId カメラID
+     * 
+     * @summary Create a new session
+     * @param {CreateSessionRequest} createSessionRequest 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof CameraApi
+     * @memberof SessionsApi
      */
-    public getCameraStream(cameraId: string, options?: RawAxiosRequestConfig) {
-        return CameraApiFp(this.configuration).getCameraStream(cameraId, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     * 指定されたカメラのリアルタイムWebSocketストリーミングに接続します（将来実装）
-     * @summary カメラWebSocketストリーム
-     * @param {string} cameraId カメラID
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     * @memberof CameraApi
-     */
-    public getCameraWebSocket(cameraId: string, options?: RawAxiosRequestConfig) {
-        return CameraApiFp(this.configuration).getCameraWebSocket(cameraId, options).then((request) => request(this.axios, this.basePath));
+    public createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).createSession(createSessionRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * 設定されているカメラの一覧を取得します
-     * @summary カメラ一覧取得
+     * 
+     * @summary Delete session
+     * @param {string} sessionId 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof CameraApi
+     * @memberof SessionsApi
      */
-    public getCameras(options?: RawAxiosRequestConfig) {
-        return CameraApiFp(this.configuration).getCameras(options).then((request) => request(this.axios, this.basePath));
-    }
-}
-
-
-
-/**
- * HealthApi - axios parameter creator
- * @export
- */
-export const HealthApiAxiosParamCreator = function (configuration?: Configuration) {
-    return {
-        /**
-         * サーバーの稼働状況を確認します
-         * @summary ヘルスチェック
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        healthCheck: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/health`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-
-    
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-    }
-};
-
-/**
- * HealthApi - functional programming interface
- * @export
- */
-export const HealthApiFp = function(configuration?: Configuration) {
-    const localVarAxiosParamCreator = HealthApiAxiosParamCreator(configuration)
-    return {
-        /**
-         * サーバーの稼働状況を確認します
-         * @summary ヘルスチェック
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async healthCheck(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<HealthResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.healthCheck(options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['HealthApi.healthCheck']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-    }
-};
-
-/**
- * HealthApi - factory interface
- * @export
- */
-export const HealthApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
-    const localVarFp = HealthApiFp(configuration)
-    return {
-        /**
-         * サーバーの稼働状況を確認します
-         * @summary ヘルスチェック
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        healthCheck(options?: RawAxiosRequestConfig): AxiosPromise<HealthResponse> {
-            return localVarFp.healthCheck(options).then((request) => request(axios, basePath));
-        },
-    };
-};
-
-/**
- * HealthApi - object-oriented interface
- * @export
- * @class HealthApi
- * @extends {BaseAPI}
- */
-export class HealthApi extends BaseAPI {
-    /**
-     * サーバーの稼働状況を確認します
-     * @summary ヘルスチェック
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     * @memberof HealthApi
-     */
-    public healthCheck(options?: RawAxiosRequestConfig) {
-        return HealthApiFp(this.configuration).healthCheck(options).then((request) => request(this.axios, this.basePath));
-    }
-}
-
-
-
-/**
- * StatusApi - axios parameter creator
- * @export
- */
-export const StatusApiAxiosParamCreator = function (configuration?: Configuration) {
-    return {
-        /**
-         * サーバーとカメラの詳細な状態情報を取得します
-         * @summary システム状態取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getStatus: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/api/status`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-
-    
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-    }
-};
-
-/**
- * StatusApi - functional programming interface
- * @export
- */
-export const StatusApiFp = function(configuration?: Configuration) {
-    const localVarAxiosParamCreator = StatusApiAxiosParamCreator(configuration)
-    return {
-        /**
-         * サーバーとカメラの詳細な状態情報を取得します
-         * @summary システム状態取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async getStatus(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SystemStatusResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getStatus(options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['StatusApi.getStatus']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-    }
-};
-
-/**
- * StatusApi - factory interface
- * @export
- */
-export const StatusApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
-    const localVarFp = StatusApiFp(configuration)
-    return {
-        /**
-         * サーバーとカメラの詳細な状態情報を取得します
-         * @summary システム状態取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getStatus(options?: RawAxiosRequestConfig): AxiosPromise<SystemStatusResponse> {
-            return localVarFp.getStatus(options).then((request) => request(axios, basePath));
-        },
-    };
-};
-
-/**
- * StatusApi - object-oriented interface
- * @export
- * @class StatusApi
- * @extends {BaseAPI}
- */
-export class StatusApi extends BaseAPI {
-    /**
-     * サーバーとカメラの詳細な状態情報を取得します
-     * @summary システム状態取得
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     * @memberof StatusApi
-     */
-    public getStatus(options?: RawAxiosRequestConfig) {
-        return StatusApiFp(this.configuration).getStatus(options).then((request) => request(this.axios, this.basePath));
-    }
-}
-
-
-
-/**
- * TimelapseApi - axios parameter creator
- * @export
- */
-export const TimelapseApiAxiosParamCreator = function (configuration?: Configuration) {
-    return {
-        /**
-         * ファイルベースのタイムラプス設定を取得します
-         * @summary タイムラプス設定取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getTimelapseConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/api/timelapse/config`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-
-    
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         * タイムラプスシステム全体の状態を取得します
-         * @summary タイムラプスシステム状態
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getTimelapseStatus: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/api/timelapse/status`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-
-    
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         * 結合されたタイムラプス動画一覧を取得します
-         * @summary タイムラプス動画一覧取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getTimelapseVideos: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/api/timelapse/videos`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-
-    
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-    }
-};
-
-/**
- * TimelapseApi - functional programming interface
- * @export
- */
-export const TimelapseApiFp = function(configuration?: Configuration) {
-    const localVarAxiosParamCreator = TimelapseApiAxiosParamCreator(configuration)
-    return {
-        /**
-         * ファイルベースのタイムラプス設定を取得します
-         * @summary タイムラプス設定取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async getTimelapseConfig(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Config>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getTimelapseConfig(options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['TimelapseApi.getTimelapseConfig']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         * タイムラプスシステム全体の状態を取得します
-         * @summary タイムラプスシステム状態
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async getTimelapseStatus(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<StatusResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getTimelapseStatus(options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['TimelapseApi.getTimelapseStatus']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
-         * 結合されたタイムラプス動画一覧を取得します
-         * @summary タイムラプス動画一覧取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async getTimelapseVideos(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<Video>>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getTimelapseVideos(options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['TimelapseApi.getTimelapseVideos']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-    }
-};
-
-/**
- * TimelapseApi - factory interface
- * @export
- */
-export const TimelapseApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
-    const localVarFp = TimelapseApiFp(configuration)
-    return {
-        /**
-         * ファイルベースのタイムラプス設定を取得します
-         * @summary タイムラプス設定取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getTimelapseConfig(options?: RawAxiosRequestConfig): AxiosPromise<Config> {
-            return localVarFp.getTimelapseConfig(options).then((request) => request(axios, basePath));
-        },
-        /**
-         * タイムラプスシステム全体の状態を取得します
-         * @summary タイムラプスシステム状態
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getTimelapseStatus(options?: RawAxiosRequestConfig): AxiosPromise<StatusResponse> {
-            return localVarFp.getTimelapseStatus(options).then((request) => request(axios, basePath));
-        },
-        /**
-         * 結合されたタイムラプス動画一覧を取得します
-         * @summary タイムラプス動画一覧取得
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        getTimelapseVideos(options?: RawAxiosRequestConfig): AxiosPromise<Array<Video>> {
-            return localVarFp.getTimelapseVideos(options).then((request) => request(axios, basePath));
-        },
-    };
-};
-
-/**
- * TimelapseApi - object-oriented interface
- * @export
- * @class TimelapseApi
- * @extends {BaseAPI}
- */
-export class TimelapseApi extends BaseAPI {
-    /**
-     * ファイルベースのタイムラプス設定を取得します
-     * @summary タイムラプス設定取得
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     * @memberof TimelapseApi
-     */
-    public getTimelapseConfig(options?: RawAxiosRequestConfig) {
-        return TimelapseApiFp(this.configuration).getTimelapseConfig(options).then((request) => request(this.axios, this.basePath));
+    public deleteSession(sessionId: string, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).deleteSession(sessionId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * タイムラプスシステム全体の状態を取得します
-     * @summary タイムラプスシステム状態
+     * 
+     * @summary Get session details
+     * @param {string} sessionId 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof TimelapseApi
+     * @memberof SessionsApi
      */
-    public getTimelapseStatus(options?: RawAxiosRequestConfig) {
-        return TimelapseApiFp(this.configuration).getTimelapseStatus(options).then((request) => request(this.axios, this.basePath));
+    public getSession(sessionId: string, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).getSession(sessionId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * 結合されたタイムラプス動画一覧を取得します
-     * @summary タイムラプス動画一覧取得
+     * 
+     * @summary List all sessions
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof TimelapseApi
+     * @memberof SessionsApi
      */
-    public getTimelapseVideos(options?: RawAxiosRequestConfig) {
-        return TimelapseApiFp(this.configuration).getTimelapseVideos(options).then((request) => request(this.axios, this.basePath));
+    public getSessions(options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).getSessions(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Resize terminal
+     * @param {string} sessionId 
+     * @param {ResizeRequest} resizeRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof SessionsApi
+     */
+    public resizeTerminal(sessionId: string, resizeRequest: ResizeRequest, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).resizeTerminal(sessionId, resizeRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Send input to session
+     * @param {string} sessionId 
+     * @param {InputRequest} inputRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof SessionsApi
+     */
+    public sendInput(sessionId: string, inputRequest: InputRequest, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).sendInput(sessionId, inputRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

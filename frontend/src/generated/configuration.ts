@@ -1,8 +1,8 @@
 /* tslint:disable */
 /* eslint-disable */
 /**
- * Senrigan API
- * 監視カメラシステム Senrigan のAPI仕様
+ * Guidara API
+ * Claude Code Session Management API
  *
  * The version of the OpenAPI document: 1.0.0
  * 

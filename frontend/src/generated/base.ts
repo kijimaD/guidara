@@ -1,8 +1,8 @@
 /* tslint:disable */
 /* eslint-disable */
 /**
- * Senrigan API
- * 監視カメラシステム Senrigan のAPI仕様
+ * Guidara API
+ * Claude Code Session Management API
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -19,7 +19,7 @@ import type { Configuration } from './configuration';
 import type { AxiosPromise, AxiosInstance, RawAxiosRequestConfig } from 'axios';
 import globalAxios from 'axios';
 
-export const BASE_PATH = "http://localhost:8009".replace(/\/+$/, "");
+export const BASE_PATH = "http://localhost:8010".replace(/\/+$/, "");
 
 /**
  *

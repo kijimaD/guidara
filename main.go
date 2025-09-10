@@ -6,9 +6,7 @@ import (
 	"log"
 
 	"guidara/internal/config"
-	"guidara/internal/process"
 	"guidara/internal/server"
-	"guidara/internal/session"
 )
 
 func main() {
@@ -18,24 +16,15 @@ func main() {
 		log.Fatalf("設定の読み込みに失敗しました: %v", err)
 	}
 
-	// セッションストアを作成（メモリベース）
-	sessionStore := session.NewMemoryStore()
-
-	// PTYハンドラーとプロセスマネージャーを作成
-	ptyHandler := process.NewPTYHandler()
-	processManager := process.NewManager(ptyHandler)
-
-	// セッションマネージャーを作成
-	sessionManager := session.NewManager(sessionStore, processManager, cfg)
-
-	// Ginサーバーを作成
-	srv := server.NewGin(cfg, sessionManager)
+	// Ginサーバーを作成（Claude Code APIモードのみ）
+	srv := server.NewGin(cfg)
 
 	// コンテキストを作成
 	ctx := context.Background()
 
 	// サーバーを起動
 	log.Printf("サーバーを起動します: http://%s:%d", cfg.Host, cfg.Port)
+	log.Printf("Claude Code APIエンドポイント: POST /api/claude/query")
 	if err := srv.Start(ctx); err != nil {
 		log.Fatalf("サーバーの起動に失敗しました: %v", err)
 	}

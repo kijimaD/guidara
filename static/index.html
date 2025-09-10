@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Guidara - Claude Code Session Manager</title>
+    <title>Guidara - Claude Code API Gateway</title>
     <style>
         * {
             margin: 0;
@@ -34,430 +34,358 @@
         .main {
             flex: 1;
             display: flex;
+            flex-direction: column;
             gap: 1rem;
             padding: 1rem;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
         }
         
-        .sidebar {
-            width: 300px;
+        .query-form {
             background-color: #2d2d2d;
             border-radius: 8px;
-            padding: 1rem;
-            height: fit-content;
+            padding: 1.5rem;
         }
         
-        .content {
-            flex: 1;
-            background-color: #2d2d2d;
-            border-radius: 8px;
-            padding: 1rem;
-        }
-        
-        .session-list {
+        .form-group {
             margin-bottom: 1rem;
         }
         
-        .session-item {
-            padding: 0.75rem;
+        .form-group label {
+            display: block;
             margin-bottom: 0.5rem;
-            background-color: #404040;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-        
-        .session-item:hover {
-            background-color: #505050;
-        }
-        
-        .session-item.active {
-            background-color: #007acc;
-        }
-        
-        .session-name {
             font-weight: bold;
-            margin-bottom: 0.25rem;
+            color: #ffffff;
         }
         
-        .session-status {
-            font-size: 0.875rem;
-            color: #b0b0b0;
-        }
-        
-        .create-session {
-            background-color: #007acc;
-            color: white;
-            border: none;
-            padding: 0.75rem 1rem;
-            border-radius: 6px;
-            cursor: pointer;
+        .form-group input, .form-group textarea {
             width: 100%;
-            font-size: 1rem;
-        }
-        
-        .create-session:hover {
-            background-color: #005fa3;
-        }
-        
-        .terminal {
-            background-color: #1e1e1e;
-            border-radius: 6px;
-            padding: 1rem;
-            font-family: 'Monaco', 'Menlo', monospace;
-            font-size: 14px;
-            height: 400px;
-            overflow-y: auto;
-            border: 1px solid #404040;
-        }
-        
-        .input-area {
-            margin-top: 1rem;
-            display: flex;
-            gap: 0.5rem;
-        }
-        
-        .input-field {
-            flex: 1;
             background-color: #1e1e1e;
             border: 1px solid #404040;
             color: #e0e0e0;
             padding: 0.75rem;
             border-radius: 6px;
             font-family: inherit;
+            font-size: 14px;
         }
         
-        .send-button {
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+        }
+        
+        .submit-button {
             background-color: #007acc;
             color: white;
             border: none;
-            padding: 0.75rem 1.5rem;
+            padding: 0.75rem 2rem;
             border-radius: 6px;
             cursor: pointer;
-        }
-        
-        .send-button:hover {
-            background-color: #005fa3;
-        }
-        
-        .status-indicator {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            margin-right: 0.5rem;
-        }
-        
-        .status-idle { background-color: #4caf50; }
-        .status-starting { background-color: #ff9800; }
-        .status-ai_running { background-color: #2196f3; }
-        .status-waiting_input { background-color: #ffeb3b; }
-        .status-error { background-color: #f44336; }
-        .status-terminated { background-color: #9e9e9e; }
-        
-        .connection-status {
-            padding: 0.5rem;
-            margin-bottom: 1rem;
-            border-radius: 6px;
-            text-align: center;
+            font-size: 1rem;
             font-weight: bold;
         }
         
-        .connection-status.connected {
-            background-color: #2e7d32;
-            color: white;
+        .submit-button:hover {
+            background-color: #005fa3;
         }
         
-        .connection-status.disconnected {
-            background-color: #c62828;
+        .submit-button:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+        }
+        
+        .response-area {
+            background-color: #2d2d2d;
+            border-radius: 8px;
+            padding: 1.5rem;
+            flex: 1;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .response-content {
+            background-color: #1e1e1e;
+            border-radius: 6px;
+            padding: 1rem;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid #404040;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+            font-style: italic;
+        }
+        
+        .error {
+            color: #ff6b6b;
+        }
+        
+        .success {
+            color: #4ecdc4;
+        }
+        
+        .metadata {
+            margin-top: 1rem;
+            padding: 0.75rem;
+            background-color: #333;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #aaa;
+        }
+        
+        .metadata-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.25rem;
+        }
+        
+        .clear-button {
+            background-color: #555;
             color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-bottom: 1rem;
+        }
+        
+        .clear-button:hover {
+            background-color: #666;
         }
     </style>
 </head>
 <body>
     <div class="header">
-        <h1>🎯 Guidara - Claude Code Session Manager</h1>
+        <h1>🎯 Guidara - Claude Code API Gateway</h1>
     </div>
     
     <div class="main">
-        <div class="sidebar">
-            <div id="connectionStatus" class="connection-status disconnected">
-                WebSocket未接続
+        <div class="query-form">
+            <div class="form-group">
+                <label for="promptInput">Claude Codeへのクエリ</label>
+                <textarea id="promptInput" placeholder="例: Create a simple hello.go file"></textarea>
             </div>
             
-            <button class="create-session" onclick="createSession()">
-                ➕ 新しいセッションを作成
-            </button>
-            
-            <div class="session-list">
-                <h3 style="margin: 1rem 0 0.5rem 0;">セッション一覧</h3>
-                <div id="sessionList">
-                    <!-- セッション一覧がここに表示されます -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="workingDirInput">作業ディレクトリ (オプション)</label>
+                    <input type="text" id="workingDirInput" placeholder="/path/to/working/directory">
+                </div>
+                <div class="form-group">
+                    <label for="sessionIdInput">セッションID (継続会話用)</label>
+                    <input type="text" id="sessionIdInput" placeholder="セッションを継続する場合は前回のsession_idを入力">
+                    <div style="font-size: 12px; color: #888; margin-top: 0.25rem;">
+                        初回は空欄にしてください。継続時は前回のレスポンスのsession_idをコピーしてください。
+                    </div>
                 </div>
             </div>
+            
+            <button class="submit-button" onclick="sendQuery()" id="submitButton">
+                クエリを送信
+            </button>
         </div>
         
-        <div class="content">
-            <div id="sessionDetails">
+        <div class="response-area">
+            <button class="clear-button" onclick="clearResponse()">レスポンスをクリア</button>
+            <div class="response-content" id="responseContent">
                 <p style="text-align: center; color: #888; margin-top: 2rem;">
-                    セッションを選択するか、新しいセッションを作成してください
+                    Claude Codeにクエリを送信してください
                 </p>
             </div>
         </div>
     </div>
 
     <script>
-        let websocket = null;
-        let currentSession = null;
-        let sessions = [];
+        let lastResponse = null;
 
-        // WebSocket接続
-        function connectWebSocket() {
-            const wsUrl = `ws://${window.location.host}/ws`;
-            websocket = new WebSocket(wsUrl);
-            
-            websocket.onopen = function(event) {
-                console.log('WebSocket connected');
-                updateConnectionStatus(true);
-                loadSessions();
-            };
-            
-            websocket.onmessage = function(event) {
-                const message = JSON.parse(event.data);
-                handleWebSocketMessage(message);
-            };
-            
-            websocket.onclose = function(event) {
-                console.log('WebSocket disconnected');
-                updateConnectionStatus(false);
-                // 再接続を試行
-                setTimeout(connectWebSocket, 3000);
-            };
-            
-            websocket.onerror = function(error) {
-                console.error('WebSocket error:', error);
-                updateConnectionStatus(false);
-            };
-        }
+        // クエリ送信
+        async function sendQuery() {
+            const promptInput = document.getElementById('promptInput');
+            const workingDirInput = document.getElementById('workingDirInput');
+            const sessionIdInput = document.getElementById('sessionIdInput');
+            const submitButton = document.getElementById('submitButton');
+            const responseContent = document.getElementById('responseContent');
 
-        // WebSocketメッセージ処理
-        function handleWebSocketMessage(message) {
-            console.log('WebSocket message:', message);
-            
-            if (message.type === 'status' && message.sessionId === currentSession?.id) {
-                // セッションステータス更新
-                if (currentSession) {
-                    currentSession.status = message.data;
-                    updateSessionDisplay();
-                }
-                updateSessionList();
-            } else if (message.type === 'output' && message.sessionId === currentSession?.id) {
-                // 出力表示
-                appendOutput(message.data);
-            } else if (message.type === 'error' && message.sessionId === currentSession?.id) {
-                // エラー表示
-                appendOutput(`Error: ${message.data}`, 'error');
-            }
-        }
-
-        // 接続状態更新
-        function updateConnectionStatus(connected) {
-            const statusEl = document.getElementById('connectionStatus');
-            if (connected) {
-                statusEl.className = 'connection-status connected';
-                statusEl.textContent = 'WebSocket接続済み';
-            } else {
-                statusEl.className = 'connection-status disconnected';
-                statusEl.textContent = 'WebSocket未接続';
-            }
-        }
-
-        // セッション一覧を読み込み
-        async function loadSessions() {
-            try {
-                const response = await fetch('/api/sessions');
-                sessions = await response.json();
-                updateSessionList();
-            } catch (error) {
-                console.error('Failed to load sessions:', error);
-            }
-        }
-
-        // セッション一覧表示更新
-        function updateSessionList() {
-            const listEl = document.getElementById('sessionList');
-            listEl.innerHTML = '';
-            
-            sessions.forEach(session => {
-                const item = document.createElement('div');
-                item.className = `session-item ${currentSession?.id === session.id ? 'active' : ''}`;
-                item.onclick = () => selectSession(session);
-                
-                item.innerHTML = `
-                    <div class="session-name">
-                        <span class="status-indicator status-${session.status}"></span>
-                        ${session.displayName}
-                    </div>
-                    <div class="session-status">${getStatusText(session.status)}</div>
-                `;
-                
-                listEl.appendChild(item);
-            });
-        }
-
-        // ステータステキスト取得
-        function getStatusText(status) {
-            const statusMap = {
-                'idle': 'アイドル',
-                'starting': '開始中',
-                'ai_running': 'AI実行中',
-                'waiting_input': '入力待ち',
-                'error': 'エラー',
-                'terminated': '終了'
-            };
-            return statusMap[status] || status;
-        }
-
-        // セッション選択
-        async function selectSession(session) {
-            currentSession = session;
-            updateSessionList();
-            updateSessionDisplay();
-            
-            // WebSocketでセッション購読
-            if (websocket && websocket.readyState === WebSocket.OPEN) {
-                websocket.send(JSON.stringify({
-                    type: 'subscribe',
-                    sessionId: session.id
-                }));
-            }
-        }
-
-        // セッション表示更新
-        function updateSessionDisplay() {
-            const detailsEl = document.getElementById('sessionDetails');
-            
-            if (!currentSession) {
-                detailsEl.innerHTML = `
-                    <p style="text-align: center; color: #888; margin-top: 2rem;">
-                        セッションを選択するか、新しいセッションを作成してください
-                    </p>
-                `;
+            const prompt = promptInput.value.trim();
+            if (!prompt) {
+                alert('クエリを入力してください');
                 return;
             }
-            
-            detailsEl.innerHTML = `
-                <div style="margin-bottom: 1rem;">
-                    <h2>${currentSession.displayName}</h2>
-                    <p style="color: #888;">作業ディレクトリ: ${currentSession.workingDir}</p>
-                    <p style="color: #888;">
-                        ステータス: 
-                        <span class="status-indicator status-${currentSession.status}"></span>
-                        ${getStatusText(currentSession.status)}
-                    </p>
-                </div>
+
+            // UI更新：送信中状態
+            submitButton.disabled = true;
+            submitButton.textContent = '送信中...';
+            responseContent.className = 'response-content loading';
+            responseContent.innerHTML = '<p style="text-align: center; margin-top: 2rem;">Claude Codeに送信中...</p>';
+
+            try {
+                // リクエストボディを構築
+                const requestBody = {
+                    prompt: prompt,
+                    outputFormat: 'json'
+                };
+
+                if (workingDirInput.value.trim()) {
+                    requestBody.workingDir = workingDirInput.value.trim();
+                }
+
+                if (sessionIdInput.value.trim()) {
+                    requestBody.sessionId = sessionIdInput.value.trim();
+                }
+
+                // APIリクエスト送信
+                const response = await fetch('/api/claude/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+
+                const data = await response.json();
+                lastResponse = data;
+
+                // レスポンス表示
+                displayResponse(data, response.ok);
+
+                // 成功時は自動的にセッションIDを設定（新しいセッションの場合）
+                if (response.ok && data.session_id && !sessionIdInput.value.trim()) {
+                    sessionIdInput.value = data.session_id;
+                }
+
+                // セッション関連エラーの場合は、待機を促すメッセージを表示
+                if (!response.ok && (data.subtype === 'session_busy' || data.subtype === 'session_in_use')) {
+                    setTimeout(() => {
+                        submitButton.disabled = false;
+                        submitButton.textContent = 'クエリを送信';
+                        alert('セッションが使用中でした。少し待ってから再試行できます。');
+                    }, 2000);
+                    return;
+                }
+
+            } catch (error) {
+                console.error('Query failed:', error);
+                displayError(`ネットワークエラー: ${error.message}`);
+            } finally {
+                // UI復元（エラー処理で早期リターンされない場合のみ）
+                submitButton.disabled = false;
+                submitButton.textContent = 'クエリを送信';
+            }
+        }
+
+        // レスポンス表示
+        function displayResponse(data, isSuccess) {
+            const responseContent = document.getElementById('responseContent');
+            responseContent.className = `response-content ${isSuccess ? 'success' : 'error'}`;
+
+            let content = '';
+
+            if (isSuccess) {
+                // 成功時：結果テキストを表示
+                content = data.result || 'レスポンスが空です';
                 
-                <div id="terminal" class="terminal"></div>
+                // メタデータ表示
+                const metadata = document.createElement('div');
+                metadata.className = 'metadata';
+                metadata.innerHTML = `
+                    <div class="metadata-row">
+                        <span>実行時間:</span>
+                        <span>${data.duration_ms || 0}ms</span>
+                    </div>
+                    <div class="metadata-row">
+                        <span>ターン数:</span>
+                        <span>${data.num_turns || 0}</span>
+                    </div>
+                    <div class="metadata-row">
+                        <span>セッションID:</span>
+                        <span>${data.session_id || 'なし'}</span>
+                    </div>
+                    <div class="metadata-row">
+                        <span>タイプ:</span>
+                        <span>${data.type || 'なし'} / ${data.subtype || 'なし'}</span>
+                    </div>
+                    <div class="metadata-row">
+                        <span>使用トークン:</span>
+                        <span>入力: ${data.usage?.input_tokens || 0}, 出力: ${data.usage?.output_tokens || 0}</span>
+                    </div>
+                    <div class="metadata-row">
+                        <span>推定コスト:</span>
+                        <span>$${data.total_cost_usd || 0}</span>
+                    </div>
+                `;
                 
-                <div class="input-area">
-                    <input type="text" id="inputField" class="input-field" 
-                           placeholder="コマンドを入力..." 
-                           onkeypress="handleInputKeypress(event)">
-                    <button class="send-button" onclick="sendInput()">送信</button>
-                </div>
+                responseContent.innerHTML = `<pre>${escapeHtml(content)}</pre>`;
+                responseContent.appendChild(metadata);
+            } else {
+                // エラー時：エラーメッセージを表示
+                content = data.message || data.error || 'エラーが発生しました';
+                let errorHtml = `<div class="error">エラー: ${escapeHtml(content)}</div>`;
+                
+                // セッション関連エラーの場合は追加の説明を表示
+                if (data.subtype === 'session_busy' || data.subtype === 'session_in_use') {
+                    errorHtml += `<div style="margin-top: 1rem; color: #888; font-size: 14px;">
+                        このセッションは現在使用中です。数秒待ってから再試行するか、新しいセッション（セッションIDを空にする）を開始してください。
+                    </div>`;
+                }
+                
+                responseContent.innerHTML = errorHtml;
+            }
+        }
+
+        // エラー表示
+        function displayError(message) {
+            const responseContent = document.getElementById('responseContent');
+            responseContent.className = 'response-content error';
+            responseContent.innerHTML = `<div class="error">${escapeHtml(message)}</div>`;
+        }
+
+        // レスポンスクリア
+        function clearResponse() {
+            const responseContent = document.getElementById('responseContent');
+            responseContent.className = 'response-content';
+            responseContent.innerHTML = `
+                <p style="text-align: center; color: #888; margin-top: 2rem;">
+                    Claude Codeにクエリを送信してください
+                </p>
             `;
+            lastResponse = null;
         }
 
-        // 出力追加
-        function appendOutput(text, type = 'output') {
-            const terminal = document.getElementById('terminal');
-            if (!terminal) return;
-            
-            const line = document.createElement('div');
-            line.style.marginBottom = '0.25rem';
-            
-            if (type === 'error') {
-                line.style.color = '#ff6b6b';
-            } else if (type === 'input') {
-                line.style.color = '#4ecdc4';
-                text = `> ${text}`;
-            }
-            
-            line.textContent = text;
-            terminal.appendChild(line);
-            terminal.scrollTop = terminal.scrollHeight;
+        // HTMLエスケープ
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
 
-        // 入力送信
-        async function sendInput() {
-            const inputEl = document.getElementById('inputField');
-            const input = inputEl.value.trim();
-            
-            if (!input || !currentSession) return;
-            
-            try {
-                appendOutput(input, 'input');
-                inputEl.value = '';
-                
-                const response = await fetch(`/api/sessions/${currentSession.id}/input`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ data: input })
-                });
-                
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-            } catch (error) {
-                console.error('Failed to send input:', error);
-                appendOutput(`Error sending input: ${error.message}`, 'error');
-            }
-        }
-
-        // キー入力処理
-        function handleInputKeypress(event) {
-            if (event.key === 'Enter') {
-                sendInput();
-            }
-        }
-
-        // セッション作成
-        async function createSession() {
-            const name = prompt('セッション名を入力してください:', `セッション ${sessions.length + 1}`);
-            const workingDir = prompt('作業ディレクトリを入力してください:', '/tmp');
-            
-            if (!name || !workingDir) return;
-            
-            try {
-                const response = await fetch('/api/sessions', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        displayName: name,
-                        workingDir: workingDir
-                    })
-                });
-                
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-                
-                const session = await response.json();
-                sessions.push(session);
-                updateSessionList();
-                selectSession(session);
-            } catch (error) {
-                console.error('Failed to create session:', error);
-                alert('セッションの作成に失敗しました: ' + error.message);
-            }
-        }
-
-        // 初期化
+        // Enterキーでクエリ送信
         document.addEventListener('DOMContentLoaded', function() {
-            connectWebSocket();
+            const promptInput = document.getElementById('promptInput');
+            promptInput.addEventListener('keydown', function(event) {
+                if (event.ctrlKey && event.key === 'Enter') {
+                    sendQuery();
+                }
+            });
         });
     </script>
 </body>

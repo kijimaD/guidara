@@ -32,6 +32,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
 
+  /api/sessions:
+    post:
+      summary: Create a new session
+      description: Create a new Claude Code session with specified project settings
+      operationId: createSession
+      tags:
+        - Sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+      responses:
+        '201':
+          description: Session created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
   /api/claude/query:
     post:
       summary: Send query to Claude Code
@@ -223,6 +256,60 @@ components:
           type: object
           description: Additional error details
           additionalProperties: true
+
+    CreateSessionRequest:
+      type: object
+      properties:
+        projectName:
+          type: string
+          description: Optional project name for the session
+          example: "MyProject"
+        workingDir:
+          type: string
+          description: Working directory path (must be absolute)
+          default: "/tmp"
+          example: "/home/user/project"
+
+    SessionResponse:
+      type: object
+      required:
+        - id
+        - createdAt
+        - workingDir
+        - totalCost
+        - totalTurns
+      properties:
+        id:
+          type: string
+          description: Unique session identifier (UUID v4)
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        projectName:
+          type: string
+          description: Project name
+          example: "MyProject"
+        workingDir:
+          type: string
+          description: Working directory path
+          example: "/home/user/project"
+        createdAt:
+          type: string
+          format: date-time
+          description: Session creation timestamp
+          example: "2023-12-01T10:00:00Z"
+        lastActivity:
+          type: string
+          format: date-time
+          description: Last activity timestamp
+          example: "2023-12-01T10:00:00Z"
+        totalCost:
+          type: number
+          description: Total cost in USD
+          example: 0.0
+        totalTurns:
+          type: integer
+          description: Total number of conversation turns
+          example: 0
 
   examples:
     SimpleQuery:

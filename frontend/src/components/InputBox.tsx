@@ -1,5 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
-import './InputBox.css';
+import {
+  Box,
+  Textarea,
+  Button,
+  HStack,
+  Text,
+  Spinner,
+  Icon
+} from '@chakra-ui/react';
+import { FiSend } from 'react-icons/fi';
 
 interface InputBoxProps {
   value: string;
@@ -52,9 +61,9 @@ const InputBox: React.FC<InputBoxProps> = ({
   };
 
   return (
-    <form className="input-box" onSubmit={handleSubmit}>
-      <div className="input-container">
-        <textarea
+    <Box as="form" onSubmit={handleSubmit} w="full">
+      <HStack gap={3} align="flex-end">
+        <Textarea
           ref={textareaRef}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -63,25 +72,42 @@ const InputBox: React.FC<InputBoxProps> = ({
           onCompositionEnd={handleCompositionEnd}
           placeholder={placeholder}
           disabled={disabled}
-          className={`input-textarea ${disabled ? 'disabled' : ''}`}
+          resize="none"
+          minH="44px"
+          maxH="200px"
           rows={1}
+          bg="white"
+          border="1px"
+          borderColor="gray.300"
+          _focus={{
+            borderColor: 'blue.500',
+            boxShadow: '0 0 0 1px var(--chakra-colors-blue-500)',
+          }}
+          _disabled={{
+            opacity: 0.6,
+            cursor: 'not-allowed'
+          }}
+          flex="1"
         />
-        <button
+        <Button
           type="submit"
           disabled={!value.trim() || disabled || isComposing}
-          className={`send-button ${!value.trim() || disabled ? 'disabled' : ''}`}
+          colorScheme="blue"
+          size="md"
+          minW="44px"
+          h="44px"
         >
           {disabled ? (
-            <div className="loading-spinner" />
+            <Spinner size="sm" />
           ) : (
-            <span className="send-icon">📤</span>
+            <Icon as={FiSend} />
           )}
-        </button>
-      </div>
-      <div className="input-hint">
+        </Button>
+      </HStack>
+      <Text fontSize="xs" color="gray.500" mt={2} textAlign="center">
         Press Enter to send, Shift+Enter for new line
-      </div>
-    </form>
+      </Text>
+    </Box>
   );
 };
 

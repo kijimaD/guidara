@@ -1,13 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
+import {
+  Box,
+  VStack,
+  Flex,
+} from '@chakra-ui/react';
 import { useApi } from '../contexts/ApiContext';
 import { useSession } from '../contexts/SessionContext';
 import { ClaudeQueryRequestOutputFormatEnum } from '../generated';
-import type { ConversationTurn } from '../types/api';
+import type { ConversationTurn, Session } from '../types/api';
 import MessageBubble from './MessageBubble';
 import InputBox from './InputBox';
 import SessionInfo from './SessionInfo';
 import LoadingIndicator from './LoadingIndicator';
-import './ChatInterface.css';
 
 interface ChatInterfaceProps {
   sessionId?: string;
@@ -18,7 +22,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   sessionId, 
   onSessionChange 
 }) => {
-  const { claudeQuery } = useApi();
+  const { claudeQuery, createSession: apiCreateSession } = useApi();
   const { currentSession, createSession, addConversationTurn, setCurrentSessionId, updateSession } = useSession();
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -36,9 +40,38 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [currentSession?.conversationHistory]);
 
-  const handleNewSession = () => {
-    const session = createSession(projectName || undefined, workingDir);
-    onSessionChange(session.id);
+  const handleNewSession = async () => {
+    try {
+      // Create session via API first
+      const apiResponse = await apiCreateSession({
+        projectName: projectName || undefined,
+        workingDir: workingDir || '/tmp'
+      });
+
+      // Convert API response to local Session format
+      const session: Session = {
+        id: apiResponse.id,
+        projectName: apiResponse.projectName,
+        workingDir: apiResponse.workingDir,
+        conversationHistory: [],
+        createdAt: new Date(apiResponse.createdAt),
+        lastActivity: apiResponse.lastActivity ? new Date(apiResponse.lastActivity) : new Date(),
+        totalCost: apiResponse.totalCost,
+        totalTurns: apiResponse.totalTurns,
+      };
+
+      // Add to local session management
+      const localSession = createSession(session.projectName, session.workingDir);
+      // Update local session with API-generated ID
+      updateSession(localSession.id, { id: session.id });
+      
+      onSessionChange(session.id);
+    } catch (error) {
+      console.error('Failed to create session:', error);
+      // Fallback to local session creation
+      const session = createSession(projectName || undefined, workingDir);
+      onSessionChange(session.id);
+    }
   };
 
   const handleSendMessage = async (message: string) => {
@@ -122,64 +155,74 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   };
 
   return (
-    <div className="chat-interface">
-      <div className="chat-header">
-        <SessionInfo 
-          session={currentSession}
-          onNewSession={handleNewSession}
-          projectName={projectName}
-          workingDir={workingDir}
-          onProjectNameChange={setProjectName}
-          onWorkingDirChange={setWorkingDir}
-        />
-      </div>
+    <Flex direction="column" height="calc(100vh - 200px)">
+      {/* Session Header */}
+      <SessionInfo 
+        session={currentSession}
+        onNewSession={handleNewSession}
+        projectName={projectName}
+        workingDir={workingDir}
+        onProjectNameChange={setProjectName}
+        onWorkingDirChange={setWorkingDir}
+      />
 
-      <div className="chat-messages">
-        {currentSession?.conversationHistory.map((turn: ConversationTurn) => (
-          <div key={turn.id} className="message-pair">
-            <MessageBubble
-              type="user"
-              content={turn.prompt}
-              timestamp={turn.timestamp}
-            />
-            <MessageBubble
-              type="assistant"
-              content={turn.response || turn.error || 'No response'}
-              timestamp={turn.timestamp}
-              isError={!!turn.error}
-              metadata={{
-                duration_ms: turn.duration_ms,
-                cost_usd: turn.cost_usd,
-                usage: turn.usage,
-              }}
-            />
-          </div>
-        ))}
-        
-        {isLoading && (
-          <div className="message-pair">
-            <MessageBubble
-              type="user"
-              content={input}
-              timestamp={new Date()}
-            />
-            <LoadingIndicator />
-          </div>
-        )}
-        
-        <div ref={messagesEndRef} />
-      </div>
+      {/* Messages Area */}
+      <Box 
+        flex="1" 
+        overflowY="auto" 
+        p={4}
+        bg="white"
+        borderRadius="md"
+        border="1px"
+        borderColor="gray.200"
+        mb={4}
+      >
+        <VStack gap={4} align="stretch">
+          {currentSession?.conversationHistory.map((turn: ConversationTurn) => (
+            <VStack key={turn.id} gap={2} align="stretch">
+              <MessageBubble
+                type="user"
+                content={turn.prompt}
+                timestamp={turn.timestamp}
+              />
+              <MessageBubble
+                type="assistant"
+                content={turn.response || turn.error || 'No response'}
+                timestamp={turn.timestamp}
+                isError={!!turn.error}
+                metadata={{
+                  duration_ms: turn.duration_ms,
+                  cost_usd: turn.cost_usd,
+                  usage: turn.usage,
+                }}
+              />
+            </VStack>
+          ))}
+          
+          {isLoading && (
+            <VStack gap={2} align="stretch">
+              <MessageBubble
+                type="user"
+                content={input}
+                timestamp={new Date()}
+              />
+              <LoadingIndicator />
+            </VStack>
+          )}
+          
+          <Box ref={messagesEndRef} />
+        </VStack>
+      </Box>
 
-      <div className="chat-input">
-        <InputBox
-          value={input}
-          onChange={setInput}
-          onSend={handleSendMessage}
-          disabled={isLoading}
-          placeholder="Ask Claude Code anything..."
-        />
-      </div>
-    </div>
+      {/* Input Area */}
+      <InputBox
+        value={input}
+        onChange={setInput}
+        onSend={handleSendMessage}
+        disabled={isLoading}
+        placeholder="Ask Claude Code anything..."
+      />
+    </Flex>
   );
 };
 

@@ -391,3 +391,120 @@ func TestMiddleware(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
+
+// TestCreateSession tests session creation endpoint
+func TestCreateSession(t *testing.T) {
+	cfg := &config.Config{Host: "localhost", Port: 8010}
+	mockAPI := &mockAPIExecutor{}
+	server := NewGinWithAPI(cfg, mockAPI)
+
+	// 基本的なセッション作成リクエスト
+	requestBody := map[string]interface{}{
+		"projectName": "TestProject",
+		"workingDir":  "/tmp",
+	}
+	jsonBody, _ := json.Marshal(requestBody)
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/api/sessions", bytes.NewBuffer(jsonBody))
+	req.Header.Set("Content-Type", "application/json")
+	server.Router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+
+	var response map[string]interface{}
+	err := json.Unmarshal(w.Body.Bytes(), &response)
+	require.NoError(t, err)
+
+	// レスポンスの構造をチェック
+	assert.Contains(t, response, "id")
+	assert.Contains(t, response, "projectName")
+	assert.Contains(t, response, "workingDir")
+	assert.Contains(t, response, "createdAt")
+	assert.Contains(t, response, "totalCost")
+	assert.Contains(t, response, "totalTurns")
+
+	// 値をチェック
+	assert.Equal(t, "TestProject", response["projectName"])
+	assert.Equal(t, "/tmp", response["workingDir"])
+	assert.Equal(t, float64(0), response["totalCost"])
+	assert.Equal(t, float64(0), response["totalTurns"])
+
+	// UUIDフォーマットをチェック
+	sessionID := response["id"].(string)
+	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`, sessionID)
+}
+
+// TestCreateSessionWithDefaults tests session creation with default values
+func TestCreateSessionWithDefaults(t *testing.T) {
+	cfg := &config.Config{Host: "localhost", Port: 8010}
+	mockAPI := &mockAPIExecutor{}
+	server := NewGinWithAPI(cfg, mockAPI)
+
+	// プロジェクト名とワーキングディレクトリを指定しないリクエスト
+	requestBody := map[string]interface{}{}
+	jsonBody, _ := json.Marshal(requestBody)
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/api/sessions", bytes.NewBuffer(jsonBody))
+	req.Header.Set("Content-Type", "application/json")
+	server.Router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+
+	var response map[string]interface{}
+	err := json.Unmarshal(w.Body.Bytes(), &response)
+	require.NoError(t, err)
+
+	// デフォルト値をチェック
+	assert.Equal(t, "/tmp", response["workingDir"])
+	assert.Nil(t, response["projectName"]) // プロジェクト名は設定されない
+}
+
+// TestCreateSessionInvalidWorkingDir tests session creation with invalid working directory
+func TestCreateSessionInvalidWorkingDir(t *testing.T) {
+	cfg := &config.Config{Host: "localhost", Port: 8010}
+	mockAPI := &mockAPIExecutor{}
+	server := NewGinWithAPI(cfg, mockAPI)
+
+	// 相対パスのワーキングディレクトリ（無効）
+	requestBody := map[string]interface{}{
+		"workingDir": "relative/path",
+	}
+	jsonBody, _ := json.Marshal(requestBody)
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/api/sessions", bytes.NewBuffer(jsonBody))
+	req.Header.Set("Content-Type", "application/json")
+	server.Router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	var response map[string]interface{}
+	err := json.Unmarshal(w.Body.Bytes(), &response)
+	require.NoError(t, err)
+
+	assert.Equal(t, "bad_request", response["error"])
+	assert.Contains(t, response["message"], "absolute path")
+}
+
+// TestCreateSessionInvalidJSON tests session creation with invalid JSON
+func TestCreateSessionInvalidJSON(t *testing.T) {
+	cfg := &config.Config{Host: "localhost", Port: 8010}
+	mockAPI := &mockAPIExecutor{}
+	server := NewGinWithAPI(cfg, mockAPI)
+
+	// 無効なJSONリクエスト
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("POST", "/api/sessions", strings.NewReader(`{"invalid": json}`))
+	req.Header.Set("Content-Type", "application/json")
+	server.Router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	var response map[string]interface{}
+	err := json.Unmarshal(w.Body.Bytes(), &response)
+	require.NoError(t, err)
+
+	assert.Equal(t, "bad_request", response["error"])
+}

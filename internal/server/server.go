@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,6 +15,11 @@ import (
 	"guidara/internal/claude"
 	"guidara/internal/config"
 	"guidara/internal/generated"
+)
+
+const (
+	// defaultWorkingDir is the fallback working directory
+	defaultWorkingDir = "/tmp"
 )
 
 // Server represents the HTTP server
@@ -181,7 +187,7 @@ func (s *Impl) setDefaults(req *claude.QueryRequest) {
 		if cwd, err := os.Getwd(); err == nil {
 			req.WorkingDir = cwd
 		} else {
-			req.WorkingDir = "/tmp"
+			req.WorkingDir = defaultWorkingDir
 		}
 	}
 
@@ -190,7 +196,7 @@ func (s *Impl) setDefaults(req *claude.QueryRequest) {
 		if abs, err := filepath.Abs(req.WorkingDir); err == nil {
 			req.WorkingDir = abs
 		} else {
-			req.WorkingDir = "/tmp"
+			req.WorkingDir = defaultWorkingDir
 		}
 	}
 }
@@ -271,4 +277,74 @@ func (s *Impl) HealthCheck(c *gin.Context) {
 		Service: "guidara",
 		Status:  generated.Ok,
 	})
+}
+
+// CreateSession implements the generated ServerInterface for session creation
+func (s *Impl) CreateSession(c *gin.Context) {
+	var request generated.CreateSessionRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(400, generated.ApiError{
+			Error:   "bad_request",
+			Message: "Invalid request format",
+			Details: &map[string]interface{}{
+				"validation_error": err.Error(),
+			},
+		})
+		return
+	}
+
+	// Set default working directory if not provided
+	workingDir := defaultWorkingDir
+	if request.WorkingDir != nil && *request.WorkingDir != "" {
+		workingDir = *request.WorkingDir
+		// Validate that working directory is absolute
+		if !filepath.IsAbs(workingDir) {
+			c.JSON(400, generated.ApiError{
+				Error:   "bad_request",
+				Message: "Working directory must be an absolute path",
+				Details: &map[string]interface{}{
+					"field": "workingDir",
+					"value": workingDir,
+				},
+			})
+			return
+		}
+	}
+
+	// Generate a new UUID v4 session ID
+	sessionID := generateUUID()
+	now := time.Now()
+
+	// Create session response
+	response := generated.SessionResponse{
+		Id:           sessionID,
+		WorkingDir:   workingDir,
+		CreatedAt:    now,
+		LastActivity: &now,
+		TotalCost:    0.0,
+		TotalTurns:   0,
+	}
+
+	if request.ProjectName != nil {
+		response.ProjectName = request.ProjectName
+	}
+
+	c.JSON(201, response)
+}
+
+// generateUUID creates a UUID v4 string
+func generateUUID() string {
+	b := make([]byte, 16)
+	_, err := rand.Read(b)
+	if err != nil {
+		// Fallback to timestamp-based ID if crypto/rand fails
+		return fmt.Sprintf("session-%d", time.Now().UnixNano())
+	}
+
+	// Set version (4) and variant bits
+	b[6] = (b[6] & 0x0f) | 0x40 // Version 4
+	b[8] = (b[8] & 0x3f) | 0x80 // Variant 10
+
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
+		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }

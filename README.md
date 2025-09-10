@@ -42,7 +42,7 @@ curl -X POST http://localhost:8010/api/claude/query \
 curl -X POST http://localhost:8010/api/claude/query \
   -H "Content-Type: application/json" \
   -d '{
-    "prompt": "Add error handling to the calculator", 
+    "prompt": "Add error handling to the calculator",
     "sessionId": "your-session-id-from-previous-response"
   }'
 ```
@@ -70,7 +70,7 @@ Claude Codeにクエリを送信します。
 ```json
 {
   "type": "result",
-  "subtype": "success", 
+  "subtype": "success",
   "is_error": false,
   "duration_ms": 1500,
   "num_turns": 1,
@@ -109,9 +109,9 @@ CLAUDE_CODE_PATH=""              # デフォルト: empty (PATHから検索)
 ## アーキテクチャ
 
 ```
-[ブラウザ/APIクライアント] 
+[ブラウザ/APIクライアント]
     ↓ HTTP/JSON
-[Guidara Server] 
+[Guidara Server]
     ↓ claude --print --output-format json
 [Claude Code CLI]
 ```
@@ -190,6 +190,14 @@ go test -tags=integration -v -run TestIntegrationConversationFlow
 - **Frontend**: HTML + JavaScript
 - **API**: REST JSON
 - **テスト**: testify, stretchr
+
+## TODO
+
+- [x] セッションを開いてチャット画面を開ける
+- バックエンド設定にベースURLを書いておき、APIがディレクトリ一覧を返す。フロントではそれを選んでセッションを開始するディレクトリを選べる
+- セッションのタイトルを設定できるようにして。タイトル名のフロントのデフォルト値は末尾のディレクトリ名にして
+- 左メニューにセッション一覧を出して、それを押すとチャット画面が出るようにして。セッション一覧ではステータスとパスを表示する
+- 命令を送ったときに、自分のメッセージは即表示して。現在は、レスポンスが帰ってこないと表示されない
 
 ## ライセンス
 

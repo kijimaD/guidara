@@ -6,6 +6,7 @@ package generated
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 // Defines values for ClaudeQueryRequestOutputFormat.
@@ -114,6 +115,15 @@ type ClaudeQueryResponse_Usage struct {
 	AdditionalProperties map[string]interface{} `json:"-"`
 }
 
+// CreateSessionRequest defines model for CreateSessionRequest.
+type CreateSessionRequest struct {
+	// ProjectName Optional project name for the session
+	ProjectName *string `json:"projectName,omitempty"`
+
+	// WorkingDir Working directory path (must be absolute)
+	WorkingDir *string `json:"workingDir,omitempty"`
+}
+
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
 	// Service Service name
@@ -126,8 +136,35 @@ type HealthResponse struct {
 // HealthResponseStatus Health status
 type HealthResponseStatus string
 
+// SessionResponse defines model for SessionResponse.
+type SessionResponse struct {
+	// CreatedAt Session creation timestamp
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id Unique session identifier (UUID v4)
+	Id string `json:"id"`
+
+	// LastActivity Last activity timestamp
+	LastActivity *time.Time `json:"lastActivity,omitempty"`
+
+	// ProjectName Project name
+	ProjectName *string `json:"projectName,omitempty"`
+
+	// TotalCost Total cost in USD
+	TotalCost float32 `json:"totalCost"`
+
+	// TotalTurns Total number of conversation turns
+	TotalTurns int `json:"totalTurns"`
+
+	// WorkingDir Working directory path
+	WorkingDir string `json:"workingDir"`
+}
+
 // ClaudeQueryJSONRequestBody defines body for ClaudeQuery for application/json ContentType.
 type ClaudeQueryJSONRequestBody = ClaudeQueryRequest
+
+// CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
+type CreateSessionJSONRequestBody = CreateSessionRequest
 
 // Getter for additional properties for ClaudeQueryResponse_PermissionDenials_Item. Returns the specified
 // element and whether it was found

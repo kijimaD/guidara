@@ -248,6 +248,25 @@ export interface ClaudeQueryResponseUsage {
 /**
  * 
  * @export
+ * @interface CreateSessionRequest
+ */
+export interface CreateSessionRequest {
+    /**
+     * Optional project name for the session
+     * @type {string}
+     * @memberof CreateSessionRequest
+     */
+    'projectName'?: string;
+    /**
+     * Working directory path (must be absolute)
+     * @type {string}
+     * @memberof CreateSessionRequest
+     */
+    'workingDir'?: string;
+}
+/**
+ * 
+ * @export
  * @interface HealthResponse
  */
 export interface HealthResponse {
@@ -271,6 +290,55 @@ export const HealthResponseStatusEnum = {
 
 export type HealthResponseStatusEnum = typeof HealthResponseStatusEnum[keyof typeof HealthResponseStatusEnum];
 
+/**
+ * 
+ * @export
+ * @interface SessionResponse
+ */
+export interface SessionResponse {
+    /**
+     * Unique session identifier (UUID v4)
+     * @type {string}
+     * @memberof SessionResponse
+     */
+    'id': string;
+    /**
+     * Project name
+     * @type {string}
+     * @memberof SessionResponse
+     */
+    'projectName'?: string;
+    /**
+     * Working directory path
+     * @type {string}
+     * @memberof SessionResponse
+     */
+    'workingDir': string;
+    /**
+     * Session creation timestamp
+     * @type {string}
+     * @memberof SessionResponse
+     */
+    'createdAt': string;
+    /**
+     * Last activity timestamp
+     * @type {string}
+     * @memberof SessionResponse
+     */
+    'lastActivity'?: string;
+    /**
+     * Total cost in USD
+     * @type {number}
+     * @memberof SessionResponse
+     */
+    'totalCost': number;
+    /**
+     * Total number of conversation turns
+     * @type {number}
+     * @memberof SessionResponse
+     */
+    'totalTurns': number;
+}
 
 /**
  * ClaudeApi - axios parameter creator
@@ -478,6 +546,116 @@ export class HealthApi extends BaseAPI {
      */
     public healthCheck(options?: RawAxiosRequestConfig) {
         return HealthApiFp(this.configuration).healthCheck(options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+
+/**
+ * SessionsApi - axios parameter creator
+ * @export
+ */
+export const SessionsApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * Create a new Claude Code session with specified project settings
+         * @summary Create a new session
+         * @param {CreateSessionRequest} createSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createSession: async (createSessionRequest: CreateSessionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'createSessionRequest' is not null or undefined
+            assertParamExists('createSession', 'createSessionRequest', createSessionRequest)
+            const localVarPath = `/api/sessions`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(createSessionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * SessionsApi - functional programming interface
+ * @export
+ */
+export const SessionsApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = SessionsApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * Create a new Claude Code session with specified project settings
+         * @summary Create a new session
+         * @param {CreateSessionRequest} createSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createSession(createSessionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.createSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * SessionsApi - factory interface
+ * @export
+ */
+export const SessionsApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = SessionsApiFp(configuration)
+    return {
+        /**
+         * Create a new Claude Code session with specified project settings
+         * @summary Create a new session
+         * @param {CreateSessionRequest} createSessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
+            return localVarFp.createSession(createSessionRequest, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * SessionsApi - object-oriented interface
+ * @export
+ * @class SessionsApi
+ * @extends {BaseAPI}
+ */
+export class SessionsApi extends BaseAPI {
+    /**
+     * Create a new Claude Code session with specified project settings
+     * @summary Create a new session
+     * @param {CreateSessionRequest} createSessionRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof SessionsApi
+     */
+    public createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).createSession(createSessionRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

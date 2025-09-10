@@ -12,6 +12,9 @@ type ServerInterface interface {
 	// Send query to Claude Code
 	// (POST /api/claude/query)
 	ClaudeQuery(c *gin.Context)
+	// Create a new session
+	// (POST /api/sessions)
+	CreateSession(c *gin.Context)
 	// Health check endpoint
 	// (GET /health)
 	HealthCheck(c *gin.Context)
@@ -37,6 +40,19 @@ func (siw *ServerInterfaceWrapper) ClaudeQuery(c *gin.Context) {
 	}
 
 	siw.Handler.ClaudeQuery(c)
+}
+
+// CreateSession operation middleware
+func (siw *ServerInterfaceWrapper) CreateSession(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateSession(c)
 }
 
 // HealthCheck operation middleware
@@ -80,5 +96,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.POST(options.BaseURL+"/api/claude/query", wrapper.ClaudeQuery)
+	router.POST(options.BaseURL+"/api/sessions", wrapper.CreateSession)
 	router.GET(options.BaseURL+"/health", wrapper.HealthCheck)
 }

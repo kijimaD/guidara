@@ -1,5 +1,11 @@
 import React from 'react';
-import './LoadingIndicator.css';
+import {
+  Box,
+  Flex,
+  Text,
+  HStack,
+  Spinner,
+} from '@chakra-ui/react';
 
 interface LoadingIndicatorProps {
   text?: string;
@@ -8,30 +14,47 @@ interface LoadingIndicatorProps {
 const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({ 
   text = 'Claude is thinking...' 
 }) => {
+  const formatTime = (date: Date): string => {
+    return date.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  };
+
+  const assistantBg = 'white';
+  
   return (
-    <div className="loading-indicator message-bubble assistant">
-      <div className="message-header">
-        <span className="message-sender">Claude</span>
-        <span className="message-timestamp">
-          {new Date().toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-          })}
-        </span>
-      </div>
-      
-      <div className="message-content">
-        <div className="loading-content">
-          <div className="loading-dots">
-            <div className="dot"></div>
-            <div className="dot"></div>
-            <div className="dot"></div>
-          </div>
-          <span className="loading-text">{text}</span>
-        </div>
-      </div>
-    </div>
+    <Flex justify="flex-start" mb={4}>
+      <Box
+        maxW="80%"
+        bg={assistantBg}
+        color="gray.800"
+        borderRadius="lg"
+        p={4}
+        shadow="sm"
+        border="1px"
+        borderColor="gray.200"
+      >
+        {/* Message Header */}
+        <Flex justify="space-between" align="center" mb={2}>
+          <Text fontSize="sm" fontWeight="bold" opacity={0.8}>
+            Claude
+          </Text>
+          <Text fontSize="xs" opacity={0.6}>
+            {formatTime(new Date())}
+          </Text>
+        </Flex>
+        
+        {/* Loading Content */}
+        <HStack gap={3}>
+          <Spinner size="sm" color="blue.500" />
+          <Text color="gray.600" fontSize="sm">
+            {text}
+          </Text>
+        </HStack>
+      </Box>
+    </Flex>
   );
 };
 

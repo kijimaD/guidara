@@ -1,6 +1,20 @@
 import React, { useState } from 'react';
 import { useSession } from '../contexts/SessionContext';
-import './SessionManager.css';
+import {
+  Box,
+  VStack,
+  HStack,
+  Input,
+  Text,
+  Heading,
+  Badge,
+  Select,
+  Card,
+  CardBody,
+  Flex,
+  IconButton,
+} from '@chakra-ui/react';
+import { FiTrash2, FiClock, FiDollarSign } from 'react-icons/fi';
 
 interface SessionManagerProps {
   onSessionSelect: (sessionId: string) => void;
@@ -66,122 +80,148 @@ const SessionManager: React.FC<SessionManagerProps> = ({
   };
 
   return (
-    <div className="session-manager">
-      <div className="session-manager-header">
-        <h2>Session Manager</h2>
-        <div className="session-stats">
-          <div className="stat">
-            <span className="stat-label">Sessions:</span>
-            <span className="stat-value">{totalSessions}</span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Total Turns:</span>
-            <span className="stat-value">{totalTurns}</span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Total Cost:</span>
-            <span className="stat-value">{formatCost(totalCost)}</span>
-          </div>
-        </div>
-      </div>
+    <Box>
+      <VStack gap={6} align="stretch">
+        {/* Header with Stats */}
+        <Card>
+          <CardBody>
+            <VStack gap={4} align="stretch">
+              <Heading size="lg" color="gray.800">Session Manager</Heading>
+              <HStack justify="space-around">
+                <VStack>
+                  <Text fontSize="sm" color="gray.600">Sessions</Text>
+                  <Text fontSize="xl" fontWeight="bold">{totalSessions}</Text>
+                </VStack>
+                <VStack>
+                  <Text fontSize="sm" color="gray.600">Total Turns</Text>
+                  <Text fontSize="xl" fontWeight="bold">{totalTurns}</Text>
+                </VStack>
+                <VStack>
+                  <Text fontSize="sm" color="gray.600">Total Cost</Text>
+                  <Text fontSize="xl" fontWeight="bold">{formatCost(totalCost)}</Text>
+                </VStack>
+              </HStack>
+            </VStack>
+          </CardBody>
+        </Card>
 
-      <div className="session-controls">
-        <div className="search-bar">
-          <input
-            type="text"
+        {/* Controls */}
+        <HStack gap={4}>
+          <Input
             placeholder="Search sessions..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="search-input"
+            flex="1"
           />
-        </div>
-        
-        <div className="sort-controls">
-          <label>Sort by:</label>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
-            className="sort-select"
-          >
-            <option value="lastActivity">Last Activity</option>
-            <option value="createdAt">Created</option>
-            <option value="totalCost">Cost</option>
-          </select>
-        </div>
-      </div>
+          <Box minW="200px">
+            <Select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)}>
+              <option value="lastActivity">Last Activity</option>
+              <option value="createdAt">Created</option>
+              <option value="totalCost">Cost</option>
+            </Select>
+          </Box>
+        </HStack>
 
-      <div className="session-list">
-        {filteredAndSortedSessions.length === 0 ? (
-          <div className="no-sessions">
-            {filter.trim() ? (
-              <p>No sessions match your search criteria.</p>
-            ) : (
-              <div className="empty-state">
-                <h3>No Sessions Yet</h3>
-                <p>Start a new conversation to create your first session.</p>
-              </div>
-            )}
-          </div>
-        ) : (
-          filteredAndSortedSessions.map(session => (
-            <div
-              key={session.id}
-              className={`session-card ${currentSessionId === session.id ? 'active' : ''}`}
-              onClick={() => onSessionSelect(session.id)}
-            >
-              <div className="session-card-header">
-                <div className="session-title">
-                  <h3>{session.projectName || 'Untitled Session'}</h3>
-                  <span className="session-id">#{session.id.split('-')[0]}</span>
-                </div>
-                <button
-                  className="delete-button"
-                  onClick={(e) => handleDeleteSession(session.id, e)}
-                  title="Delete session"
-                >
-                  🗑️
-                </button>
-              </div>
-              
-              <div className="session-card-content">
-                <div className="session-working-dir">
-                  <span className="working-dir-label">📁</span>
-                  <span className="working-dir-path">{session.workingDir}</span>
-                </div>
-                
-                <div className="session-metadata">
-                  <div className="metadata-row">
-                    <span>Created: {formatDate(session.createdAt)}</span>
-                    <span>Last active: {formatDate(session.lastActivity)}</span>
-                  </div>
-                  <div className="metadata-row">
-                    <span>{session.totalTurns} turns</span>
-                    <span>{formatCost(session.totalCost)}</span>
-                  </div>
-                </div>
-
-                {session.conversationHistory.length > 0 && (
-                  <div className="session-preview">
-                    <div className="last-message">
-                      <strong>Last:</strong> {
-                        session.conversationHistory[session.conversationHistory.length - 1]
-                          .prompt.substring(0, 80)
-                      }{session.conversationHistory[session.conversationHistory.length - 1].prompt.length > 80 ? '...' : ''}
-                    </div>
-                  </div>
+        {/* Session List */}
+        <VStack gap={4} align="stretch">
+          {filteredAndSortedSessions.length === 0 ? (
+            <Card>
+              <CardBody textAlign="center" py={8}>
+                {filter.trim() ? (
+                  <Text color="gray.500">No sessions match your search criteria.</Text>
+                ) : (
+                  <VStack gap={2}>
+                    <Heading size="md" color="gray.600">No Sessions Yet</Heading>
+                    <Text color="gray.500">Start a new conversation to create your first session.</Text>
+                  </VStack>
                 )}
-              </div>
-              
-              {currentSessionId === session.id && (
-                <div className="session-active-indicator">
-                  <span>• Active Session</span>
-                </div>
-              )}
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+              </CardBody>
+            </Card>
+          ) : (
+            filteredAndSortedSessions.map(session => (
+              <Card
+                key={session.id}
+                variant={currentSessionId === session.id ? "filled" : "outline"}
+                bg={currentSessionId === session.id ? "blue.50" : "white"}
+                borderColor={currentSessionId === session.id ? "blue.300" : "gray.200"}
+                cursor="pointer"
+                onClick={() => onSessionSelect(session.id)}
+                _hover={{ bg: currentSessionId === session.id ? "blue.100" : "gray.50" }}
+              >
+                <CardBody>
+                  <VStack align="stretch" gap={3}>
+                    {/* Header */}
+                    <Flex justify="space-between" align="center">
+                      <HStack>
+                        <Heading size="md" color="gray.800">
+                          {session.projectName || 'Untitled Session'}
+                        </Heading>
+                        <Badge variant="outline" colorScheme="gray">
+                          #{session.id.split('-')[0]}
+                        </Badge>
+                        {currentSessionId === session.id && (
+                          <Badge colorScheme="blue" variant="solid">
+                            Active
+                          </Badge>
+                        )}
+                      </HStack>
+                      <IconButton
+                        aria-label="Delete session"
+                        size="sm"
+                        variant="ghost"
+                        colorScheme="red"
+                        onClick={(e) => handleDeleteSession(session.id, e)}
+                      >
+                        <FiTrash2 />
+                      </IconButton>
+                    </Flex>
+                    
+                    {/* Working Directory */}
+                    <HStack bg="gray.50" p={2} rounded="md" border="1px" borderColor="gray.200">
+                      <Text fontSize="sm" fontFamily="mono" color="gray.700" noOfLines={1}>
+                        📁 {session.workingDir}
+                      </Text>
+                    </HStack>
+                    
+                    {/* Metadata */}
+                    <HStack justify="space-between" fontSize="sm" color="gray.600">
+                      <VStack align="start" gap={1}>
+                        <HStack>
+                          <FiClock />
+                          <Text>Created: {formatDate(session.createdAt)}</Text>
+                        </HStack>
+                        <Text>Last active: {formatDate(session.lastActivity)}</Text>
+                      </VStack>
+                      <VStack align="end" gap={1}>
+                        <Text>{session.totalTurns} turns</Text>
+                        <HStack>
+                          <FiDollarSign />
+                          <Text fontWeight="medium">{formatCost(session.totalCost)}</Text>
+                        </HStack>
+                      </VStack>
+                    </HStack>
+
+                    {/* Last Message Preview */}
+                    {session.conversationHistory.length > 0 && (
+                      <Box bg="gray.50" p={2} rounded="md" border="1px" borderColor="gray.200">
+                        <Text fontSize="xs" color="gray.600" fontWeight="bold" mb={1}>
+                          Last message:
+                        </Text>
+                        <Text fontSize="sm" color="gray.700" noOfLines={2}>
+                          {session.conversationHistory[session.conversationHistory.length - 1]
+                            .prompt.substring(0, 120)}
+                          {session.conversationHistory[session.conversationHistory.length - 1].prompt.length > 120 ? '...' : ''}
+                        </Text>
+                      </Box>
+                    )}
+                  </VStack>
+                </CardBody>
+              </Card>
+            ))
+          )}
+        </VStack>
+      </VStack>
+    </Box>
   );
 };
 

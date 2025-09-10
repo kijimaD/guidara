@@ -1,15 +1,18 @@
 import React, { createContext, useContext, useCallback } from 'react';
-import { Configuration, ClaudeApi, HealthApi } from '../generated';
+import { Configuration, ClaudeApi, HealthApi, SessionsApi } from '../generated';
 import type { 
   ClaudeQueryRequest, 
   ClaudeQueryResponse, 
-  HealthResponse 
+  HealthResponse,
+  CreateSessionRequest,
+  SessionResponse
 } from '../generated';
 import type { ApiError } from '../types/api';
 
 interface ApiContextType {
   claudeQuery: (request: ClaudeQueryRequest) => Promise<ClaudeQueryResponse>;
   healthCheck: () => Promise<HealthResponse>;
+  createSession: (request: CreateSessionRequest) => Promise<SessionResponse>;
 }
 
 const ApiContext = createContext<ApiContextType | undefined>(undefined);
@@ -37,6 +40,7 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
 
   const claudeApi = new ClaudeApi(configuration);
   const healthApi = new HealthApi(configuration);
+  const sessionsApi = new SessionsApi(configuration);
 
   const claudeQuery = useCallback(async (request: ClaudeQueryRequest): Promise<ClaudeQueryResponse> => {
     try {
@@ -63,9 +67,22 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
     }
   }, [healthApi]);
 
+  const createSession = useCallback(async (request: CreateSessionRequest): Promise<SessionResponse> => {
+    try {
+      const response = await sessionsApi.createSession(request);
+      return response.data;
+    } catch (error: any) {
+      const apiError: ApiError = new Error(error.message || 'Session creation failed');
+      apiError.status = error.response?.status;
+      apiError.response = error.response?.data;
+      throw apiError;
+    }
+  }, [sessionsApi]);
+
   const value: ApiContextType = {
     claudeQuery,
     healthCheck,
+    createSession,
   };
 
   return (

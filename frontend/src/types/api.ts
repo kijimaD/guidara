@@ -1,9 +1,26 @@
-// Extended types for the frontend application
+// Re-export specific generated types
+export type {
+  ClaudeQueryRequest,
+  ClaudeQueryResponse,
+  ClaudeQueryResponseUsage,
+  HealthResponse
+} from '../generated';
+
+// Re-export generated values and classes
+export {
+  ClaudeQueryRequestOutputFormatEnum,
+  Configuration,
+  ClaudeApi,
+  HealthApi
+} from '../generated';
+
+// Extended ApiError interface for frontend error handling
 export interface ApiError extends Error {
   status?: number;
   response?: any;
 }
 
+// Frontend-specific types for session management
 export interface ConversationTurn {
   id: string;
   prompt: string;
@@ -28,6 +45,3 @@ export interface Session {
   totalCost: number;
   totalTurns: number;
 }
-
-// Re-export generated types
-export * from '../generated';

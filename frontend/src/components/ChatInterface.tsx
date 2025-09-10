@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApi } from '../contexts/ApiContext';
 import { useSession } from '../contexts/SessionContext';
+import { ClaudeQueryRequestOutputFormatEnum } from '../generated';
 import type { ConversationTurn } from '../types/api';
 import MessageBubble from './MessageBubble';
 import InputBox from './InputBox';
@@ -60,7 +61,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         prompt: message,
         sessionId: activeSession.id,
         workingDir: activeSession.workingDir,
-        outputFormat: 'json',
+        outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
       });
 
       // Create conversation turn
@@ -72,8 +73,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         duration_ms: response.duration_ms,
         cost_usd: response.total_cost_usd,
         usage: {
-          input_tokens: response.usage.input_tokens,
-          output_tokens: response.usage.output_tokens,
+          input_tokens: response.usage?.input_tokens,
+          output_tokens: response.usage?.output_tokens,
         },
         error: response.is_error ? response.error : undefined,
       };

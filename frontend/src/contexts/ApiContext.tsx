@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useCallback } from 'react';
 import { Configuration, ClaudeApi, HealthApi } from '../generated';
-import type { ClaudeQueryRequest, ClaudeQueryResponse, HealthResponse } from '../generated';
+import type { 
+  ClaudeQueryRequest, 
+  ClaudeQueryResponse, 
+  HealthResponse 
+} from '../generated';
 import type { ApiError } from '../types/api';
 
 interface ApiContextType {

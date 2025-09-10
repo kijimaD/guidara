@@ -1,228 +1,211 @@
 openapi: 3.0.3
 info:
   title: Guidara API
-  description: Claude Code Session Management API
+  description: Claude Code API Gateway - REST API for Claude Code CLI tool
   version: 1.0.0
+  contact:
+    name: Guidara
+    url: https://github.com/your-org/guidara
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
 servers:
   - url: http://localhost:8010
     description: Development server
+  - url: http://localhost:3000  
+    description: Alternative development port
 
 paths:
-  /api/sessions:
+  /health:
     get:
-      summary: List all sessions
-      operationId: getSessions
+      summary: Health check endpoint
+      description: Check server health status
+      operationId: healthCheck
       tags:
-        - Sessions
+        - Health
       responses:
         '200':
-          description: List of sessions
+          description: Server is healthy
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Session'
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/claude/query:
     post:
-      summary: Create a new session
-      operationId: createSession
+      summary: Send query to Claude Code
+      description: Execute a Claude Code query with optional session continuation
+      operationId: claudeQuery
       tags:
-        - Sessions
+        - Claude
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateSessionRequest'
+              $ref: '#/components/schemas/ClaudeQueryRequest'
       responses:
-        '201':
-          description: Session created
+        '200':
+          description: Query executed successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
+                $ref: '#/components/schemas/ClaudeQueryResponse'
         '400':
-          description: Bad request
+          description: Bad request or Claude execution error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/sessions/{sessionId}:
-    parameters:
-      - name: sessionId
-        in: path
-        required: true
-        schema:
-          type: string
-    get:
-      summary: Get session details
-      operationId: getSession
-      tags:
-        - Sessions
-      responses:
-        '200':
-          description: Session details
+                oneOf:
+                  - $ref: '#/components/schemas/ClaudeQueryResponse'
+                  - $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
-        '404':
-          description: Session not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-    delete:
-      summary: Delete session
-      operationId: deleteSession
-      tags:
-        - Sessions
-      responses:
-        '204':
-          description: Session deleted
-        '404':
-          description: Session not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/sessions/{sessionId}/input:
-    parameters:
-      - name: sessionId
-        in: path
-        required: true
-        schema:
-          type: string
-    post:
-      summary: Send input to session
-      operationId: sendInput
-      tags:
-        - Sessions
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InputRequest'
-      responses:
-        '200':
-          description: Input sent
-        '404':
-          description: Session not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/sessions/{sessionId}/resize:
-    parameters:
-      - name: sessionId
-        in: path
-        required: true
-        schema:
-          type: string
-    post:
-      summary: Resize terminal
-      operationId: resizeTerminal
-      tags:
-        - Sessions
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ResizeRequest'
-      responses:
-        '200':
-          description: Terminal resized
-        '404':
-          description: Session not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/ApiError'
 
 components:
   schemas:
-    Session:
+    ClaudeQueryRequest:
       type: object
       required:
-        - id
-        - displayName
-        - workingDir
+        - prompt
+      properties:
+        prompt:
+          type: string
+          description: The query or task to send to Claude Code
+          example: "Create a simple hello.go file"
+        workingDir:
+          type: string
+          description: Working directory path (must be absolute)
+          example: "/path/to/working/directory"
+        sessionId:
+          type: string
+          description: Optional session ID for stateful conversation
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        continue:
+          type: boolean
+          description: Continue from previous conversation without specific session ID
+          default: false
+        model:
+          type: string
+          description: Optional Claude model to use
+          example: "claude-sonnet-4"
+        outputFormat:
+          type: string
+          enum: ["json", "text", "stream-json"]
+          description: Output format preference
+          default: "json"
+
+    ClaudeQueryResponse:
+      type: object
+      required:
+        - type
+        - subtype
+        - is_error
+        - duration_ms
+        - num_turns
+        - result
+        - session_id
+        - total_cost_usd
+        - usage
+        - uuid
+      properties:
+        type:
+          type: string
+          description: Response type
+          example: "result"
+        subtype:
+          type: string
+          description: Response subtype
+          example: "text_response"
+        is_error:
+          type: boolean
+          description: Whether this response indicates an error
+        duration_ms:
+          type: integer
+          description: Total execution time in milliseconds
+          example: 1500
+        duration_api_ms:
+          type: integer
+          description: API processing time in milliseconds
+          example: 1200
+        num_turns:
+          type: integer
+          description: Number of conversation turns
+          example: 1
+        result:
+          type: string
+          description: Claude Code response text
+          example: "I'll create a simple hello.go file for you."
+        session_id:
+          type: string
+          description: Session ID for conversation continuation
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        total_cost_usd:
+          type: number
+          format: double
+          description: Total cost in USD
+          example: 0.001
+        usage:
+          type: object
+          description: Token usage information
+          properties:
+            input_tokens:
+              type: integer
+              example: 10
+            output_tokens:
+              type: integer
+              example: 25
+            cache_read:
+              type: integer
+              example: 5
+            cache_write:
+              type: integer
+              example: 2
+          additionalProperties: true
+        permission_denials:
+          type: array
+          description: List of permission denials during execution
+          items:
+            type: object
+            properties:
+              tool:
+                type: string
+                example: "Bash"
+              reason:
+                type: string
+                example: "Dangerous command blocked"
+            additionalProperties: true
+        uuid:
+          type: string
+          description: Unique response identifier
+          example: "response-uuid-456"
+        error:
+          type: string
+          description: Error message if is_error is true
+          example: "Command failed: permission denied"
+
+    HealthResponse:
+      type: object
+      required:
         - status
-        - createdAt
+        - service
       properties:
-        id:
-          type: string
-          description: Unique session identifier
-        displayName:
-          type: string
-          description: Human-readable session name
-        workingDir:
-          type: string
-          description: Working directory path
         status:
-          $ref: '#/components/schemas/SessionStatus'
-        createdAt:
           type: string
-          format: date-time
-          description: Session creation timestamp
-        lastActivityAt:
+          enum: ["ok"]
+          description: Health status
+        service:
           type: string
-          format: date-time
-          description: Last activity timestamp
+          description: Service name
+          example: "guidara"
 
-    SessionStatus:
-      type: string
-      enum:
-        - starting
-        - idle
-        - ai_running
-        - waiting_input
-        - error
-        - terminated
-
-    CreateSessionRequest:
-      type: object
-      required:
-        - displayName
-        - workingDir
-      properties:
-        displayName:
-          type: string
-          description: Human-readable session name
-        workingDir:
-          type: string
-          description: Working directory path
-
-    InputRequest:
-      type: object
-      required:
-        - data
-      properties:
-        data:
-          type: string
-          description: Input data to send to session
-
-    ResizeRequest:
-      type: object
-      required:
-        - cols
-        - rows
-      properties:
-        cols:
-          type: integer
-          minimum: 1
-          description: Number of columns
-        rows:
-          type: integer
-          minimum: 1
-          description: Number of rows
-
-    Error:
+    ApiError:
       type: object
       required:
         - error
@@ -231,13 +214,73 @@ components:
         error:
           type: string
           description: Error code
+          example: "bad_request"
         message:
           type: string
-          description: Error message
+          description: Human-readable error message
+          example: "Invalid request format"
         details:
           type: object
           description: Additional error details
+          additionalProperties: true
+
+  examples:
+    SimpleQuery:
+      summary: Simple query without session
+      value:
+        prompt: "What is 2 + 2?"
+        outputFormat: "json"
+    
+    SessionQuery:
+      summary: Query with session continuation
+      value:
+        prompt: "What did we just calculate?"
+        sessionId: "550e8400-e29b-41d4-a716-446655440000"
+        outputFormat: "json"
+    
+    WorkingDirQuery:
+      summary: Query with working directory
+      value:
+        prompt: "List files in current directory"
+        workingDir: "/tmp/myproject"
+        outputFormat: "json"
+
+    SuccessResponse:
+      summary: Successful query response
+      value:
+        type: "result"
+        subtype: "text_response"
+        is_error: false
+        duration_ms: 1500
+        duration_api_ms: 1200
+        num_turns: 1
+        result: "4"
+        session_id: "550e8400-e29b-41d4-a716-446655440000"
+        total_cost_usd: 0.001
+        usage:
+          input_tokens: 10
+          output_tokens: 25
+        permission_denials: []
+        uuid: "response-uuid-456"
+
+    ErrorResponse:
+      summary: Error response from Claude
+      value:
+        type: "error"
+        subtype: "execution_error"
+        is_error: true
+        duration_ms: 500
+        num_turns: 1
+        result: ""
+        session_id: "550e8400-e29b-41d4-a716-446655440000"
+        total_cost_usd: 0.0
+        usage: {}
+        permission_denials: []
+        uuid: "error-uuid-789"
+        error: "Command failed: permission denied"
 
 tags:
-  - name: Sessions
-    description: Claude Code session management
+  - name: Health
+    description: Health check operations
+  - name: Claude
+    description: Claude Code query operations

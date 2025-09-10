@@ -4,33 +4,17 @@
 package generated
 
 import (
-	"fmt"
-	"net/http"
-
 	"github.com/gin-gonic/gin"
-	"github.com/oapi-codegen/runtime"
 )
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// List all sessions
-	// (GET /api/sessions)
-	GetSessions(c *gin.Context)
-	// Create a new session
-	// (POST /api/sessions)
-	CreateSession(c *gin.Context)
-	// Delete session
-	// (DELETE /api/sessions/{sessionId})
-	DeleteSession(c *gin.Context, sessionId string)
-	// Get session details
-	// (GET /api/sessions/{sessionId})
-	GetSession(c *gin.Context, sessionId string)
-	// Send input to session
-	// (POST /api/sessions/{sessionId}/input)
-	SendInput(c *gin.Context, sessionId string)
-	// Resize terminal
-	// (POST /api/sessions/{sessionId}/resize)
-	ResizeTerminal(c *gin.Context, sessionId string)
+	// Send query to Claude Code
+	// (POST /api/claude/query)
+	ClaudeQuery(c *gin.Context)
+	// Health check endpoint
+	// (GET /health)
+	HealthCheck(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -42,8 +26,8 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(c *gin.Context)
 
-// GetSessions operation middleware
-func (siw *ServerInterfaceWrapper) GetSessions(c *gin.Context) {
+// ClaudeQuery operation middleware
+func (siw *ServerInterfaceWrapper) ClaudeQuery(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -52,11 +36,11 @@ func (siw *ServerInterfaceWrapper) GetSessions(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetSessions(c)
+	siw.Handler.ClaudeQuery(c)
 }
 
-// CreateSession operation middleware
-func (siw *ServerInterfaceWrapper) CreateSession(c *gin.Context) {
+// HealthCheck operation middleware
+func (siw *ServerInterfaceWrapper) HealthCheck(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -65,103 +49,7 @@ func (siw *ServerInterfaceWrapper) CreateSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.CreateSession(c)
-}
-
-// DeleteSession operation middleware
-func (siw *ServerInterfaceWrapper) DeleteSession(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "sessionId" -------------
-	var sessionId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.DeleteSession(c, sessionId)
-}
-
-// GetSession operation middleware
-func (siw *ServerInterfaceWrapper) GetSession(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "sessionId" -------------
-	var sessionId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.GetSession(c, sessionId)
-}
-
-// SendInput operation middleware
-func (siw *ServerInterfaceWrapper) SendInput(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "sessionId" -------------
-	var sessionId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.SendInput(c, sessionId)
-}
-
-// ResizeTerminal operation middleware
-func (siw *ServerInterfaceWrapper) ResizeTerminal(c *gin.Context) {
-
-	var err error
-
-	// ------------- Path parameter "sessionId" -------------
-	var sessionId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.ResizeTerminal(c, sessionId)
+	siw.Handler.HealthCheck(c)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -191,10 +79,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
-	router.GET(options.BaseURL+"/api/sessions", wrapper.GetSessions)
-	router.POST(options.BaseURL+"/api/sessions", wrapper.CreateSession)
-	router.DELETE(options.BaseURL+"/api/sessions/:sessionId", wrapper.DeleteSession)
-	router.GET(options.BaseURL+"/api/sessions/:sessionId", wrapper.GetSession)
-	router.POST(options.BaseURL+"/api/sessions/:sessionId/input", wrapper.SendInput)
-	router.POST(options.BaseURL+"/api/sessions/:sessionId/resize", wrapper.ResizeTerminal)
+	router.POST(options.BaseURL+"/api/claude/query", wrapper.ClaudeQuery)
+	router.GET(options.BaseURL+"/health", wrapper.HealthCheck)
 }

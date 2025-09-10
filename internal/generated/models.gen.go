@@ -4,82 +4,323 @@
 package generated
 
 import (
-	"time"
+	"encoding/json"
+	"fmt"
 )
 
-// Defines values for SessionStatus.
+// Defines values for ClaudeQueryRequestOutputFormat.
 const (
-	SessionStatusAiRunning    SessionStatus = "ai_running"
-	SessionStatusError        SessionStatus = "error"
-	SessionStatusIdle         SessionStatus = "idle"
-	SessionStatusStarting     SessionStatus = "starting"
-	SessionStatusTerminated   SessionStatus = "terminated"
-	SessionStatusWaitingInput SessionStatus = "waiting_input"
+	Json       ClaudeQueryRequestOutputFormat = "json"
+	StreamJson ClaudeQueryRequestOutputFormat = "stream-json"
+	Text       ClaudeQueryRequestOutputFormat = "text"
 )
 
-// CreateSessionRequest defines model for CreateSessionRequest.
-type CreateSessionRequest struct {
-	// DisplayName Human-readable session name
-	DisplayName string `json:"displayName"`
+// Defines values for HealthResponseStatus.
+const (
+	Ok HealthResponseStatus = "ok"
+)
 
-	// WorkingDir Working directory path
-	WorkingDir string `json:"workingDir"`
-}
-
-// Error defines model for Error.
-type Error struct {
+// ApiError defines model for ApiError.
+type ApiError struct {
 	// Details Additional error details
 	Details *map[string]interface{} `json:"details,omitempty"`
 
 	// Error Error code
 	Error string `json:"error"`
 
-	// Message Error message
+	// Message Human-readable error message
 	Message string `json:"message"`
 }
 
-// InputRequest defines model for InputRequest.
-type InputRequest struct {
-	// Data Input data to send to session
-	Data string `json:"data"`
+// ClaudeQueryRequest defines model for ClaudeQueryRequest.
+type ClaudeQueryRequest struct {
+	// Continue Continue from previous conversation without specific session ID
+	Continue *bool `json:"continue,omitempty"`
+
+	// Model Optional Claude model to use
+	Model *string `json:"model,omitempty"`
+
+	// OutputFormat Output format preference
+	OutputFormat *ClaudeQueryRequestOutputFormat `json:"outputFormat,omitempty"`
+
+	// Prompt The query or task to send to Claude Code
+	Prompt string `json:"prompt"`
+
+	// SessionId Optional session ID for stateful conversation
+	SessionId *string `json:"sessionId,omitempty"`
+
+	// WorkingDir Working directory path (must be absolute)
+	WorkingDir *string `json:"workingDir,omitempty"`
 }
 
-// ResizeRequest defines model for ResizeRequest.
-type ResizeRequest struct {
-	// Cols Number of columns
-	Cols int `json:"cols"`
+// ClaudeQueryRequestOutputFormat Output format preference
+type ClaudeQueryRequestOutputFormat string
 
-	// Rows Number of rows
-	Rows int `json:"rows"`
+// ClaudeQueryResponse defines model for ClaudeQueryResponse.
+type ClaudeQueryResponse struct {
+	// DurationApiMs API processing time in milliseconds
+	DurationApiMs *int `json:"duration_api_ms,omitempty"`
+
+	// DurationMs Total execution time in milliseconds
+	DurationMs int `json:"duration_ms"`
+
+	// Error Error message if is_error is true
+	Error *string `json:"error,omitempty"`
+
+	// IsError Whether this response indicates an error
+	IsError bool `json:"is_error"`
+
+	// NumTurns Number of conversation turns
+	NumTurns int `json:"num_turns"`
+
+	// PermissionDenials List of permission denials during execution
+	PermissionDenials *[]ClaudeQueryResponse_PermissionDenials_Item `json:"permission_denials,omitempty"`
+
+	// Result Claude Code response text
+	Result string `json:"result"`
+
+	// SessionId Session ID for conversation continuation
+	SessionId string `json:"session_id"`
+
+	// Subtype Response subtype
+	Subtype string `json:"subtype"`
+
+	// TotalCostUsd Total cost in USD
+	TotalCostUsd float64 `json:"total_cost_usd"`
+
+	// Type Response type
+	Type string `json:"type"`
+
+	// Usage Token usage information
+	Usage ClaudeQueryResponse_Usage `json:"usage"`
+
+	// Uuid Unique response identifier
+	Uuid string `json:"uuid"`
 }
 
-// Session defines model for Session.
-type Session struct {
-	// CreatedAt Session creation timestamp
-	CreatedAt time.Time `json:"createdAt"`
-
-	// DisplayName Human-readable session name
-	DisplayName string `json:"displayName"`
-
-	// Id Unique session identifier
-	Id string `json:"id"`
-
-	// LastActivityAt Last activity timestamp
-	LastActivityAt *time.Time    `json:"lastActivityAt,omitempty"`
-	Status         SessionStatus `json:"status"`
-
-	// WorkingDir Working directory path
-	WorkingDir string `json:"workingDir"`
+// ClaudeQueryResponse_PermissionDenials_Item defines model for ClaudeQueryResponse.permission_denials.Item.
+type ClaudeQueryResponse_PermissionDenials_Item struct {
+	Reason               *string                `json:"reason,omitempty"`
+	Tool                 *string                `json:"tool,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
 }
 
-// SessionStatus defines model for SessionStatus.
-type SessionStatus string
+// ClaudeQueryResponse_Usage Token usage information
+type ClaudeQueryResponse_Usage struct {
+	CacheRead            *int                   `json:"cache_read,omitempty"`
+	CacheWrite           *int                   `json:"cache_write,omitempty"`
+	InputTokens          *int                   `json:"input_tokens,omitempty"`
+	OutputTokens         *int                   `json:"output_tokens,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
 
-// CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
-type CreateSessionJSONRequestBody = CreateSessionRequest
+// HealthResponse defines model for HealthResponse.
+type HealthResponse struct {
+	// Service Service name
+	Service string `json:"service"`
 
-// SendInputJSONRequestBody defines body for SendInput for application/json ContentType.
-type SendInputJSONRequestBody = InputRequest
+	// Status Health status
+	Status HealthResponseStatus `json:"status"`
+}
 
-// ResizeTerminalJSONRequestBody defines body for ResizeTerminal for application/json ContentType.
-type ResizeTerminalJSONRequestBody = ResizeRequest
+// HealthResponseStatus Health status
+type HealthResponseStatus string
+
+// ClaudeQueryJSONRequestBody defines body for ClaudeQuery for application/json ContentType.
+type ClaudeQueryJSONRequestBody = ClaudeQueryRequest
+
+// Getter for additional properties for ClaudeQueryResponse_PermissionDenials_Item. Returns the specified
+// element and whether it was found
+func (a ClaudeQueryResponse_PermissionDenials_Item) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ClaudeQueryResponse_PermissionDenials_Item
+func (a *ClaudeQueryResponse_PermissionDenials_Item) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ClaudeQueryResponse_PermissionDenials_Item to handle AdditionalProperties
+func (a *ClaudeQueryResponse_PermissionDenials_Item) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["reason"]; found {
+		err = json.Unmarshal(raw, &a.Reason)
+		if err != nil {
+			return fmt.Errorf("error reading 'reason': %w", err)
+		}
+		delete(object, "reason")
+	}
+
+	if raw, found := object["tool"]; found {
+		err = json.Unmarshal(raw, &a.Tool)
+		if err != nil {
+			return fmt.Errorf("error reading 'tool': %w", err)
+		}
+		delete(object, "tool")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ClaudeQueryResponse_PermissionDenials_Item to handle AdditionalProperties
+func (a ClaudeQueryResponse_PermissionDenials_Item) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Reason != nil {
+		object["reason"], err = json.Marshal(a.Reason)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'reason': %w", err)
+		}
+	}
+
+	if a.Tool != nil {
+		object["tool"], err = json.Marshal(a.Tool)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'tool': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ClaudeQueryResponse_Usage. Returns the specified
+// element and whether it was found
+func (a ClaudeQueryResponse_Usage) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ClaudeQueryResponse_Usage
+func (a *ClaudeQueryResponse_Usage) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ClaudeQueryResponse_Usage to handle AdditionalProperties
+func (a *ClaudeQueryResponse_Usage) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["cache_read"]; found {
+		err = json.Unmarshal(raw, &a.CacheRead)
+		if err != nil {
+			return fmt.Errorf("error reading 'cache_read': %w", err)
+		}
+		delete(object, "cache_read")
+	}
+
+	if raw, found := object["cache_write"]; found {
+		err = json.Unmarshal(raw, &a.CacheWrite)
+		if err != nil {
+			return fmt.Errorf("error reading 'cache_write': %w", err)
+		}
+		delete(object, "cache_write")
+	}
+
+	if raw, found := object["input_tokens"]; found {
+		err = json.Unmarshal(raw, &a.InputTokens)
+		if err != nil {
+			return fmt.Errorf("error reading 'input_tokens': %w", err)
+		}
+		delete(object, "input_tokens")
+	}
+
+	if raw, found := object["output_tokens"]; found {
+		err = json.Unmarshal(raw, &a.OutputTokens)
+		if err != nil {
+			return fmt.Errorf("error reading 'output_tokens': %w", err)
+		}
+		delete(object, "output_tokens")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ClaudeQueryResponse_Usage to handle AdditionalProperties
+func (a ClaudeQueryResponse_Usage) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.CacheRead != nil {
+		object["cache_read"], err = json.Marshal(a.CacheRead)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'cache_read': %w", err)
+		}
+	}
+
+	if a.CacheWrite != nil {
+		object["cache_write"], err = json.Marshal(a.CacheWrite)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'cache_write': %w", err)
+		}
+	}
+
+	if a.InputTokens != nil {
+		object["input_tokens"], err = json.Marshal(a.InputTokens)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'input_tokens': %w", err)
+		}
+	}
+
+	if a.OutputTokens != nil {
+		object["output_tokens"], err = json.Marshal(a.OutputTokens)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'output_tokens': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}

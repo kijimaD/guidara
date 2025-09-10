@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * Guidara API
- * Claude Code Session Management API
+ * Claude Code API Gateway - REST API for Claude Code CLI tool
  *
  * The version of the OpenAPI document: 1.0.0
  * 

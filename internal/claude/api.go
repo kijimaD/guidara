@@ -51,7 +51,7 @@ type QueryResponse struct {
 	Subtype           string                   `json:"subtype"`
 	IsError           bool                     `json:"is_error"`
 	DurationMs        int                      `json:"duration_ms"`
-	DurationApiMs     int                      `json:"duration_api_ms"`
+	DurationAPIMs     int                      `json:"duration_api_ms"`
 	NumTurns          int                      `json:"num_turns"`
 	Result            string                   `json:"result"`
 	SessionID         string                   `json:"session_id"`
@@ -185,7 +185,7 @@ func (e *APIExecutor) ExecuteWithTimeout(req QueryRequest, timeout time.Duration
 }
 
 // GetSessions lists available sessions (if Claude Code supports it)
-func (e *APIExecutor) GetSessions(ctx context.Context, workingDir string) ([]string, error) {
+func (e *APIExecutor) GetSessions(_ context.Context, _ string) ([]string, error) {
 	// This would require Claude Code to support listing sessions
 	// For now, return empty list as this feature may not be available
 	return []string{}, nil

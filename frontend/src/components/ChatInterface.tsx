@@ -19,7 +19,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onSessionChange 
 }) => {
   const { claudeQuery } = useApi();
-  const { currentSession, createSession, addConversationTurn, setCurrentSessionId } = useSession();
+  const { currentSession, createSession, addConversationTurn, setCurrentSessionId, updateSession } = useSession();
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [workingDir, setWorkingDir] = useState('/tmp');
@@ -57,12 +57,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const turnId = `turn-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     
     try {
-      const response = await claudeQuery({
+      // Only pass sessionId if this session already has conversation history
+      // For new sessions, let Claude Code create a new session
+      const requestParams: any = {
         prompt: message,
-        sessionId: activeSession.id,
         workingDir: activeSession.workingDir,
         outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
-      });
+      };
+      
+      // Only add sessionId for existing sessions with conversation history
+      if (activeSession.conversationHistory.length > 0) {
+        requestParams.sessionId = activeSession.id;
+      }
+      
+      const response = await claudeQuery(requestParams);
+
+      // Update session ID if Claude Code returned a different session ID
+      // This happens when we start a new conversation without specifying sessionId
+      let finalSessionId = activeSession.id;
+      if (response.session_id && response.session_id !== activeSession.id) {
+        finalSessionId = response.session_id;
+        // Update the session ID in our session manager
+        updateSession(activeSession.id, { id: finalSessionId });
+        // Update the current session ID for the UI
+        onSessionChange(finalSessionId);
+      }
 
       // Create conversation turn
       const turn: ConversationTurn = {
@@ -79,7 +98,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         error: response.is_error ? response.error : undefined,
       };
 
-      addConversationTurn(activeSession.id, turn);
+      addConversationTurn(finalSessionId, turn);
 
     } catch (error: any) {
       // Create error turn

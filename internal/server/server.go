@@ -23,22 +23,35 @@ type Server struct {
 	claudeAPI claude.APIExecutorInterface
 }
 
-// ServerImpl implements the generated ServerInterface
-type ServerImpl struct {
+// Impl implements the generated ServerInterface
+type Impl struct {
 	cfg       *config.Config
 	claudeAPI claude.APIExecutorInterface
 }
 
 // NewServerImpl creates a new server implementation
-func NewServerImpl(cfg *config.Config) *ServerImpl {
-	return &ServerImpl{
+func NewServerImpl(cfg *config.Config) *Impl {
+	return &Impl{
 		cfg:       cfg,
 		claudeAPI: claude.NewAPIExecutor(cfg),
 	}
 }
 
+// NewServerImplWithAPI creates a server implementation with a custom API executor (for testing)
+func NewServerImplWithAPI(cfg *config.Config, api claude.APIExecutorInterface) *Impl {
+	return &Impl{
+		cfg:       cfg,
+		claudeAPI: api,
+	}
+}
+
 // NewGin creates a new Gin server with the provided configuration
 func NewGin(cfg *config.Config) *Server {
+	return NewGinWithAPI(cfg, claude.NewAPIExecutor(cfg))
+}
+
+// NewGinWithAPI creates a new Gin server with a custom API executor (for testing)
+func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 
@@ -49,11 +62,11 @@ func NewGin(cfg *config.Config) *Server {
 	server := &Server{
 		cfg:       cfg,
 		Router:    router,
-		claudeAPI: claude.NewAPIExecutor(cfg),
+		claudeAPI: claudeAPI,
 	}
 
-	// Create server implementation
-	serverImpl := NewServerImpl(cfg)
+	// Create server implementation with the provided API
+	serverImpl := NewServerImplWithAPI(cfg, claudeAPI)
 
 	// Register generated handlers
 	generated.RegisterHandlers(router, serverImpl)
@@ -75,9 +88,8 @@ func (s *Server) Start(_ context.Context) error {
 	return http.ListenAndServe(addr, s.Router)
 }
 
-
 // ClaudeQuery implements the generated ServerInterface for Claude API queries
-func (s *ServerImpl) ClaudeQuery(c *gin.Context) {
+func (s *Impl) ClaudeQuery(c *gin.Context) {
 	var req generated.ClaudeQueryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(400, generated.ApiError{
@@ -87,7 +99,45 @@ func (s *ServerImpl) ClaudeQuery(c *gin.Context) {
 		return
 	}
 
-	// Convert generated request to internal request
+	// Validate and convert request
+	claudeReq, err := s.validateAndConvertRequest(req)
+	if err != nil {
+		c.JSON(400, generated.ApiError{
+			Error:   "bad_request",
+			Message: err.Error(),
+		})
+		return
+	}
+
+	// Execute query
+	response, err := s.claudeAPI.ExecuteWithTimeout(claudeReq, 2*time.Minute)
+	if err != nil {
+		c.JSON(500, generated.ApiError{
+			Error:   "internal_server_error",
+			Message: err.Error(),
+		})
+		return
+	}
+
+	// Convert response
+	genResponse := s.convertResponse(response)
+
+	// Return response
+	statusCode := 200
+	if genResponse.IsError {
+		statusCode = 400
+	}
+	c.JSON(statusCode, genResponse)
+}
+
+// validateAndConvertRequest validates the request and converts it to internal format
+func (s *Impl) validateAndConvertRequest(req generated.ClaudeQueryRequest) (claude.QueryRequest, error) {
+	// Validate required fields
+	if req.Prompt == "" {
+		return claude.QueryRequest{}, fmt.Errorf("prompt is required")
+	}
+
+	// Convert to internal request
 	claudeReq := claude.QueryRequest{
 		Prompt: req.Prompt,
 	}
@@ -110,62 +160,57 @@ func (s *ServerImpl) ClaudeQuery(c *gin.Context) {
 
 	// Validate session ID format if provided
 	if !s.claudeAPI.ValidateSessionID(claudeReq.SessionID) {
-		c.JSON(400, generated.ApiError{
-			Error:   "bad_request",
-			Message: "invalid session ID format",
-		})
-		return
+		return claude.QueryRequest{}, fmt.Errorf("invalid session ID format")
 	}
 
+	// Set defaults
+	s.setDefaults(&claudeReq)
+
+	return claudeReq, nil
+}
+
+// setDefaults sets default values for the request
+func (s *Impl) setDefaults(req *claude.QueryRequest) {
 	// Set default output format
-	if claudeReq.OutputFormat == "" {
-		claudeReq.OutputFormat = "json"
+	if req.OutputFormat == "" {
+		req.OutputFormat = "json"
 	}
 
-	// Set default working directory to current directory if not provided
-	if claudeReq.WorkingDir == "" {
+	// Set default working directory
+	if req.WorkingDir == "" {
 		if cwd, err := os.Getwd(); err == nil {
-			claudeReq.WorkingDir = cwd
+			req.WorkingDir = cwd
 		} else {
-			claudeReq.WorkingDir = "/tmp"
+			req.WorkingDir = "/tmp"
 		}
 	}
 
 	// Ensure working directory is absolute
-	if !filepath.IsAbs(claudeReq.WorkingDir) {
-		if abs, err := filepath.Abs(claudeReq.WorkingDir); err == nil {
-			claudeReq.WorkingDir = abs
+	if !filepath.IsAbs(req.WorkingDir) {
+		if abs, err := filepath.Abs(req.WorkingDir); err == nil {
+			req.WorkingDir = abs
 		} else {
-			claudeReq.WorkingDir = "/tmp"
+			req.WorkingDir = "/tmp"
 		}
 	}
+}
 
-	// Execute Claude Code query with timeout
-	timeout := 2 * time.Minute
-	response, err := s.claudeAPI.ExecuteWithTimeout(claudeReq, timeout)
-	if err != nil {
-		c.JSON(500, generated.ApiError{
-			Error:   "internal_server_error",
-			Message: err.Error(),
-		})
-		return
-	}
-
-	// Convert internal response to generated response
+// convertResponse converts internal response to generated response
+func (s *Impl) convertResponse(response *claude.QueryResponse) generated.ClaudeQueryResponse {
 	genResponse := generated.ClaudeQueryResponse{
-		Result:        response.Result,
-		SessionId:     response.SessionID,
-		DurationMs:    response.DurationMs,
-		NumTurns:      response.NumTurns,
-		TotalCostUsd:  response.TotalCostUsd,
-		Type:          response.Type,
-		Subtype:       response.Subtype,
-		IsError:       response.IsError,
-		Uuid:          response.UUID,
+		Result:       response.Result,
+		SessionId:    response.SessionID,
+		DurationMs:   response.DurationMs,
+		NumTurns:     response.NumTurns,
+		TotalCostUsd: response.TotalCostUsd,
+		Type:         response.Type,
+		Subtype:      response.Subtype,
+		IsError:      response.IsError,
+		Uuid:         response.UUID,
 	}
 
-	if response.DurationApiMs > 0 {
-		genResponse.DurationApiMs = &response.DurationApiMs
+	if response.DurationAPIMs > 0 {
+		genResponse.DurationApiMs = &response.DurationAPIMs
 	}
 
 	if response.Error != "" {
@@ -173,7 +218,18 @@ func (s *ServerImpl) ClaudeQuery(c *gin.Context) {
 	}
 
 	// Convert usage information
+	s.convertUsage(response, &genResponse)
+
+	// Convert permission denials
+	s.convertPermissionDenials(response, &genResponse)
+
+	return genResponse
+}
+
+// convertUsage converts usage information
+func (s *Impl) convertUsage(response *claude.QueryResponse, genResponse *generated.ClaudeQueryResponse) {
 	genResponse.Usage = generated.ClaudeQueryResponse_Usage{}
+
 	if inputTokens, ok := response.Usage["input_tokens"].(float64); ok && inputTokens > 0 {
 		inputInt := int(inputTokens)
 		genResponse.Usage.InputTokens = &inputInt
@@ -190,8 +246,10 @@ func (s *ServerImpl) ClaudeQuery(c *gin.Context) {
 		cacheWriteInt := int(cacheWrite)
 		genResponse.Usage.CacheWrite = &cacheWriteInt
 	}
+}
 
-	// Convert permission denials if any
+// convertPermissionDenials converts permission denials
+func (s *Impl) convertPermissionDenials(response *claude.QueryResponse, genResponse *generated.ClaudeQueryResponse) {
 	if len(response.PermissionDenials) > 0 {
 		denials := make([]generated.ClaudeQueryResponse_PermissionDenials_Item, len(response.PermissionDenials))
 		for i, denial := range response.PermissionDenials {
@@ -205,18 +263,10 @@ func (s *ServerImpl) ClaudeQuery(c *gin.Context) {
 		}
 		genResponse.PermissionDenials = &denials
 	}
-
-	// Return the Claude Code response
-	if genResponse.IsError {
-		c.JSON(400, genResponse)
-		return
-	}
-
-	c.JSON(200, genResponse)
 }
 
 // HealthCheck implements the generated ServerInterface for health checks
-func (s *ServerImpl) HealthCheck(c *gin.Context) {
+func (s *Impl) HealthCheck(c *gin.Context) {
 	c.JSON(200, generated.HealthResponse{
 		Service: "guidara",
 		Status:  generated.Ok,

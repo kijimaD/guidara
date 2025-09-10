@@ -24,7 +24,7 @@ type mockAPIExecutor struct {
 	mockError    error
 }
 
-func (m *mockAPIExecutor) ExecuteWithTimeout(req claude.QueryRequest, timeout time.Duration) (*claude.QueryResponse, error) {
+func (m *mockAPIExecutor) ExecuteWithTimeout(_ claude.QueryRequest, _ time.Duration) (*claude.QueryResponse, error) {
 	if m.mockError != nil {
 		return nil, m.mockError
 	}
@@ -93,7 +93,6 @@ func TestHealthEndpoint(t *testing.T) {
 // TestClaudeQuerySuccess tests successful Claude query
 func TestClaudeQuerySuccess(t *testing.T) {
 	cfg := &config.Config{Host: "localhost", Port: 8010}
-	server := NewGin(cfg)
 
 	// モックAPIエグゼキューターを設定
 	mockAPI := &mockAPIExecutor{
@@ -108,7 +107,8 @@ func TestClaudeQuerySuccess(t *testing.T) {
 			NumTurns:     1,
 		},
 	}
-	server.claudeAPI = mockAPI
+
+	server := NewGinWithAPI(cfg, mockAPI)
 
 	requestBody := claude.QueryRequest{
 		Prompt:       "こんにちは",
@@ -134,7 +134,6 @@ func TestClaudeQuerySuccess(t *testing.T) {
 // TestClaudeQueryWithSession tests query with session ID
 func TestClaudeQueryWithSession(t *testing.T) {
 	cfg := &config.Config{Host: "localhost", Port: 8010}
-	server := NewGin(cfg)
 
 	mockAPI := &mockAPIExecutor{
 		mockResponse: &claude.QueryResponse{
@@ -148,7 +147,8 @@ func TestClaudeQueryWithSession(t *testing.T) {
 			NumTurns:     2,
 		},
 	}
-	server.claudeAPI = mockAPI
+
+	server := NewGinWithAPI(cfg, mockAPI)
 
 	requestBody := claude.QueryRequest{
 		Prompt:       "前の質問は何でしたか？",
@@ -175,10 +175,10 @@ func TestClaudeQueryWithSession(t *testing.T) {
 // TestClaudeQueryWithWorkingDir tests query with working directory
 func TestClaudeQueryWithWorkingDir(t *testing.T) {
 	cfg := &config.Config{Host: "localhost", Port: 8010}
-	server := NewGin(cfg)
 
 	mockAPI := &mockAPIExecutor{}
-	server.claudeAPI = mockAPI
+
+	server := NewGinWithAPI(cfg, mockAPI)
 
 	requestBody := claude.QueryRequest{
 		Prompt:       "現在のディレクトリは？",
@@ -203,7 +203,8 @@ func TestClaudeQueryWithWorkingDir(t *testing.T) {
 // TestClaudeQueryBadRequest tests invalid request
 func TestClaudeQueryBadRequest(t *testing.T) {
 	cfg := &config.Config{Host: "localhost", Port: 8010}
-	server := NewGin(cfg)
+	mockAPI := &mockAPIExecutor{}
+	server := NewGinWithAPI(cfg, mockAPI)
 
 	// 空のプロンプト
 	requestBody := claude.QueryRequest{
@@ -269,7 +270,6 @@ func TestClaudeQueryInvalidSessionID(t *testing.T) {
 // TestClaudeQueryExecutionError tests execution error handling
 func TestClaudeQueryExecutionError(t *testing.T) {
 	cfg := &config.Config{Host: "localhost", Port: 8010}
-	server := NewGin(cfg)
 
 	mockAPI := &mockAPIExecutor{
 		mockResponse: &claude.QueryResponse{
@@ -279,7 +279,8 @@ func TestClaudeQueryExecutionError(t *testing.T) {
 			Error:   "コマンド実行エラー",
 		},
 	}
-	server.claudeAPI = mockAPI
+
+	server := NewGinWithAPI(cfg, mockAPI)
 
 	requestBody := claude.QueryRequest{
 		Prompt:       "エラーテスト",
@@ -304,7 +305,6 @@ func TestClaudeQueryExecutionError(t *testing.T) {
 // TestClaudeQuerySessionBusy tests session busy handling
 func TestClaudeQuerySessionBusy(t *testing.T) {
 	cfg := &config.Config{Host: "localhost", Port: 8010}
-	server := NewGin(cfg)
 
 	mockAPI := &mockAPIExecutor{
 		mockResponse: &claude.QueryResponse{
@@ -314,7 +314,8 @@ func TestClaudeQuerySessionBusy(t *testing.T) {
 			Error:   "Session is currently busy. Please wait or use a different session.",
 		},
 	}
-	server.claudeAPI = mockAPI
+
+	server := NewGinWithAPI(cfg, mockAPI)
 
 	requestBody := claude.QueryRequest{
 		Prompt:       "ビジーテスト",
@@ -340,10 +341,10 @@ func TestClaudeQuerySessionBusy(t *testing.T) {
 // TestClaudeQueryDefaultValues tests default value handling
 func TestClaudeQueryDefaultValues(t *testing.T) {
 	cfg := &config.Config{Host: "localhost", Port: 8010}
-	server := NewGin(cfg)
 
 	mockAPI := &mockAPIExecutor{}
-	server.claudeAPI = mockAPI
+
+	server := NewGinWithAPI(cfg, mockAPI)
 
 	// OutputFormatなしのリクエスト
 	requestBody := claude.QueryRequest{

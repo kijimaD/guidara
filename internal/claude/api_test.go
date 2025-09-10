@@ -146,7 +146,7 @@ func TestQueryResponse(t *testing.T) {
 		Subtype:       "text_response",
 		IsError:       false,
 		DurationMs:    1500,
-		DurationApiMs: 1200,
+		DurationAPIMs: 1200,
 		NumTurns:      2,
 		Result:        "テストレスポンス",
 		SessionID:     "test-session-123",
@@ -159,7 +159,7 @@ func TestQueryResponse(t *testing.T) {
 	assert.Equal(t, "text_response", response.Subtype)
 	assert.False(t, response.IsError)
 	assert.Equal(t, 1500, response.DurationMs)
-	assert.Equal(t, 1200, response.DurationApiMs)
+	assert.Equal(t, 1200, response.DurationAPIMs)
 	assert.Equal(t, 2, response.NumTurns)
 	assert.Equal(t, "テストレスポンス", response.Result)
 	assert.Equal(t, "test-session-123", response.SessionID)

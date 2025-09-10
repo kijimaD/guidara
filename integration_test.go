@@ -431,8 +431,8 @@ func TestIntegrationPerformance(t *testing.T) {
 	t.Log("📊 パフォーマンス指標:")
 	t.Logf("   総処理時間: %v", totalDuration)
 	t.Logf("   Claude処理時間: %dms", result.DurationMs)
-	if result.DurationApiMs > 0 {
-		t.Logf("   API処理時間: %dms", result.DurationApiMs)
+	if result.DurationAPIMs > 0 {
+		t.Logf("   API処理時間: %dms", result.DurationAPIMs)
 	}
 	if result.TotalCostUsd > 0 {
 		t.Logf("   コスト: $%.4f", result.TotalCostUsd)

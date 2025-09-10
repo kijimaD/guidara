@@ -4,9 +4,10 @@ import type { Session, ConversationTurn } from '../types/api';
 interface SessionContextType {
   sessions: Session[];
   currentSession: Session | undefined;
-  createSession: (projectName?: string, workingDir?: string) => Session;
+  createSession: (title?: string, workingDir?: string) => Session;
   getSession: (sessionId: string) => Session | undefined;
   updateSession: (sessionId: string, updates: Partial<Session>) => void;
+  updateSessionTitle: (sessionId: string, title: string) => void;
   deleteSession: (sessionId: string) => void;
   addConversationTurn: (sessionId: string, turn: ConversationTurn) => void;
   setCurrentSessionId: (sessionId: string | undefined) => void;
@@ -55,11 +56,11 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     });
   };
 
-  const createSession = useCallback((projectName?: string, workingDir = '/tmp'): Session => {
+  const createSession = useCallback((title?: string, workingDir = '/tmp'): Session => {
     const now = new Date();
     const session: Session = {
       id: generateSessionId(),
-      projectName,
+      title,
       workingDir,
       conversationHistory: [],
       createdAt: now,
@@ -77,14 +78,24 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   }, [sessions]);
 
   const updateSession = useCallback((sessionId: string, updates: Partial<Session>): void => {
-    setSessions(prev => 
-      prev.map(session => 
+    console.log('updateSession called for sessionId:', sessionId, 'with updates:', updates);
+    setSessions(prev => {
+      const updatedSessions = prev.map(session => 
         session.id === sessionId 
           ? { ...session, ...updates, lastActivity: new Date() }
           : session
-      )
-    );
+      );
+      console.log('Sessions updated:', updatedSessions);
+      return updatedSessions;
+    });
   }, []);
+
+  const updateSessionTitle = useCallback((sessionId: string, title: string): void => {
+    console.log('updateSessionTitle called:', sessionId, title);
+    const trimmedTitle = title.trim() || undefined;
+    console.log('Updating session with title:', trimmedTitle);
+    updateSession(sessionId, { title: trimmedTitle });
+  }, [updateSession]);
 
   const deleteSession = useCallback((sessionId: string): void => {
     setSessions(prev => prev.filter(session => session.id !== sessionId));
@@ -101,18 +112,41 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     setSessions(prev => 
       prev.map(session => {
         if (session.id === sessionId) {
+          // Check if a turn with this ID already exists
+          const existingTurnIndex = session.conversationHistory.findIndex(t => t.id === turn.id);
+          
+          let updatedHistory;
+          let costDifference = 0;
+          let turnCountDifference = 0;
+          
+          if (existingTurnIndex >= 0) {
+            // Replace existing turn
+            const oldTurn = session.conversationHistory[existingTurnIndex];
+            updatedHistory = [...session.conversationHistory];
+            updatedHistory[existingTurnIndex] = turn;
+            
+            // Calculate cost difference (new cost - old cost)
+            costDifference = turn.cost_usd - oldTurn.cost_usd;
+            turnCountDifference = 0; // No change in turn count
+          } else {
+            // Add new turn
+            updatedHistory = [...session.conversationHistory, turn];
+            costDifference = turn.cost_usd;
+            turnCountDifference = 1;
+          }
+          
           const updatedSession = {
             ...session,
-            conversationHistory: [...session.conversationHistory, turn],
+            conversationHistory: updatedHistory,
             lastActivity: new Date(),
-            totalCost: session.totalCost + turn.cost_usd,
-            totalTurns: session.totalTurns + 1,
+            totalCost: session.totalCost + costDifference,
+            totalTurns: session.totalTurns + turnCountDifference,
           };
           
           // Save individual session data to localStorage
           const sessionKey = `${STORAGE_KEY}-${sessionId}`;
           localStorage.setItem(sessionKey, JSON.stringify({
-            projectName: updatedSession.projectName,
+            title: updatedSession.title,
             workingDir: updatedSession.workingDir,
             conversationHistory: updatedSession.conversationHistory,
           }));
@@ -131,7 +165,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   const saveSessionsToStorage = useCallback((): void => {
     const sessionMetadata = sessions.map(session => ({
       id: session.id,
-      projectName: session.projectName,
+      title: session.title,
       workingDir: session.workingDir,
       createdAt: session.createdAt,
       lastActivity: session.lastActivity,
@@ -155,7 +189,10 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
           if (sessionData) {
             try {
               const parsed = JSON.parse(sessionData);
-              conversationHistory = parsed.conversationHistory || [];
+              conversationHistory = (parsed.conversationHistory || []).map((turn: any) => ({
+                ...turn,
+                timestamp: turn.timestamp ? new Date(turn.timestamp) : new Date(),
+              }));
             } catch (e) {
               console.warn(`Failed to parse session data for ${meta.id}:`, e);
             }
@@ -184,6 +221,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     createSession,
     getSession,
     updateSession,
+    updateSessionTitle,
     deleteSession,
     addConversationTurn,
     setCurrentSessionId,

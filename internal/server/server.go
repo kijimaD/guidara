@@ -332,6 +332,75 @@ func (s *Impl) CreateSession(c *gin.Context) {
 	c.JSON(201, response)
 }
 
+// UpdateSessionTitle implements the generated ServerInterface for session title updates
+func (s *Impl) UpdateSessionTitle(c *gin.Context, sessionID string) {
+	// Validate session ID format
+	if !s.claudeAPI.ValidateSessionID(sessionID) {
+		c.JSON(400, generated.ApiError{
+			Error:   "bad_request",
+			Message: "Invalid session ID format",
+			Details: &map[string]interface{}{
+				"field":    "sessionId",
+				"value":    sessionID,
+				"expected": "UUID v4 format",
+			},
+		})
+		return
+	}
+
+	var request generated.UpdateSessionTitleRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(400, generated.ApiError{
+			Error:   "bad_request",
+			Message: "Invalid request format",
+			Details: &map[string]interface{}{
+				"validation_error": err.Error(),
+			},
+		})
+		return
+	}
+
+	// Validate title
+	if request.Title == "" {
+		c.JSON(400, generated.ApiError{
+			Error:   "bad_request",
+			Message: "Title cannot be empty",
+			Details: &map[string]interface{}{
+				"field": "title",
+			},
+		})
+		return
+	}
+
+	if len(request.Title) > 255 {
+		c.JSON(400, generated.ApiError{
+			Error:   "bad_request",
+			Message: "Title cannot exceed 255 characters",
+			Details: &map[string]interface{}{
+				"field":         "title",
+				"max_length":    255,
+				"actual_length": len(request.Title),
+			},
+		})
+		return
+	}
+
+	// Since this is a stateless API that doesn't maintain session persistence,
+	// we return a mock session response with the updated title
+	now := time.Now()
+	response := generated.SessionResponse{
+		Id:           sessionID,
+		ProjectName:  &request.Title,      // Using ProjectName to maintain compatibility
+		WorkingDir:   defaultWorkingDir,   // Default working directory since we don't persist sessions
+		CreatedAt:    now.Add(-time.Hour), // Mock creation time (1 hour ago)
+		LastActivity: &now,
+		TotalCost:    0.0, // Default values since this is a mock response
+		TotalTurns:   0,
+	}
+
+	c.JSON(200, response)
+}
+
 // generateUUID creates a UUID v4 string
 func generateUUID() string {
 	b := make([]byte, 16)

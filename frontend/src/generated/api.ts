@@ -339,6 +339,19 @@ export interface SessionResponse {
      */
     'totalTurns': number;
 }
+/**
+ * 
+ * @export
+ * @interface UpdateSessionTitleRequest
+ */
+export interface UpdateSessionTitleRequest {
+    /**
+     * New title for the session
+     * @type {string}
+     * @memberof UpdateSessionTitleRequest
+     */
+    'title': string;
+}
 
 /**
  * ClaudeApi - axios parameter creator
@@ -593,6 +606,46 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
                 options: localVarRequestOptions,
             };
         },
+        /**
+         * Update the title of an existing session
+         * @summary Update session title
+         * @param {string} sessionId Session ID
+         * @param {UpdateSessionTitleRequest} updateSessionTitleRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateSessionTitle: async (sessionId: string, updateSessionTitleRequest: UpdateSessionTitleRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('updateSessionTitle', 'sessionId', sessionId)
+            // verify required parameter 'updateSessionTitleRequest' is not null or undefined
+            assertParamExists('updateSessionTitle', 'updateSessionTitleRequest', updateSessionTitleRequest)
+            const localVarPath = `/api/sessions/{sessionId}/title`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(updateSessionTitleRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -616,6 +669,20 @@ export const SessionsApiFp = function(configuration?: Configuration) {
             const localVarOperationServerBasePath = operationServerMap['SessionsApi.createSession']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         * Update the title of an existing session
+         * @summary Update session title
+         * @param {string} sessionId Session ID
+         * @param {UpdateSessionTitleRequest} updateSessionTitleRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateSessionTitle(sessionId: string, updateSessionTitleRequest: UpdateSessionTitleRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateSessionTitle(sessionId, updateSessionTitleRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.updateSessionTitle']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -635,6 +702,17 @@ export const SessionsApiFactory = function (configuration?: Configuration, baseP
          */
         createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
             return localVarFp.createSession(createSessionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Update the title of an existing session
+         * @summary Update session title
+         * @param {string} sessionId Session ID
+         * @param {UpdateSessionTitleRequest} updateSessionTitleRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateSessionTitle(sessionId: string, updateSessionTitleRequest: UpdateSessionTitleRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
+            return localVarFp.updateSessionTitle(sessionId, updateSessionTitleRequest, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -656,6 +734,19 @@ export class SessionsApi extends BaseAPI {
      */
     public createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig) {
         return SessionsApiFp(this.configuration).createSession(createSessionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Update the title of an existing session
+     * @summary Update session title
+     * @param {string} sessionId Session ID
+     * @param {UpdateSessionTitleRequest} updateSessionTitleRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof SessionsApi
+     */
+    public updateSessionTitle(sessionId: string, updateSessionTitleRequest: UpdateSessionTitleRequest, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).updateSessionTitle(sessionId, updateSessionTitleRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

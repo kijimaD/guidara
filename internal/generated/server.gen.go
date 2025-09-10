@@ -4,7 +4,11 @@
 package generated
 
 import (
+	"fmt"
+	"net/http"
+
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
 )
 
 // ServerInterface represents all server handlers.
@@ -15,6 +19,9 @@ type ServerInterface interface {
 	// Create a new session
 	// (POST /api/sessions)
 	CreateSession(c *gin.Context)
+	// Update session title
+	// (PATCH /api/sessions/{sessionId}/title)
+	UpdateSessionTitle(c *gin.Context, sessionId string)
 	// Health check endpoint
 	// (GET /health)
 	HealthCheck(c *gin.Context)
@@ -53,6 +60,30 @@ func (siw *ServerInterfaceWrapper) CreateSession(c *gin.Context) {
 	}
 
 	siw.Handler.CreateSession(c)
+}
+
+// UpdateSessionTitle operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSessionTitle(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateSessionTitle(c, sessionId)
 }
 
 // HealthCheck operation middleware
@@ -97,5 +128,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.POST(options.BaseURL+"/api/claude/query", wrapper.ClaudeQuery)
 	router.POST(options.BaseURL+"/api/sessions", wrapper.CreateSession)
+	router.PATCH(options.BaseURL+"/api/sessions/:sessionId/title", wrapper.UpdateSessionTitle)
 	router.GET(options.BaseURL+"/health", wrapper.HealthCheck)
 }

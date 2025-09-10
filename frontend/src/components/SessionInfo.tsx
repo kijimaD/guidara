@@ -22,27 +22,39 @@ import {
   List,
   ListItem,
 } from '@chakra-ui/react';
-import { FiFolder, FiSettings, FiPlus, FiInfo } from 'react-icons/fi';
+import { FiFolder, FiSettings, FiInfo } from 'react-icons/fi';
 import type { Session } from '../types/api';
+import { getSessionDisplayTitle } from '../utils/sessionUtils';
 
 interface SessionInfoProps {
   session?: Session;
-  onNewSession: () => void;
   projectName: string;
   workingDir: string;
   onProjectNameChange: (name: string) => void;
   onWorkingDirChange: (dir: string) => void;
+  onTitleChange?: (sessionId: string, newTitle: string) => void;
 }
 
 const SessionInfo: React.FC<SessionInfoProps> = ({
   session,
-  onNewSession,
   projectName,
   workingDir,
   onProjectNameChange,
   onWorkingDirChange,
+  onTitleChange,
 }) => {
   const { isOpen: showSettings, onToggle: toggleSettings } = useDisclosure();
+
+
+  const handleTitleSubmit = (newTitle: string) => {
+    console.log('handleTitleSubmit called with:', newTitle);
+    console.log('session:', session);
+    console.log('onTitleChange:', onTitleChange);
+    if (session && onTitleChange) {
+      console.log('Calling onTitleChange with sessionId:', session.id, 'and title:', newTitle);
+      onTitleChange(session.id, newTitle);
+    }
+  };
 
   const formatCost = (usd: number): string => {
     if (usd === 0) return '$0.00';
@@ -68,9 +80,23 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
             {session ? (
               <VStack align="stretch" gap={3}>
                 <HStack>
-                  <Heading size="md" color="gray.800">
-                    {session.projectName || 'Untitled Session'}
-                  </Heading>
+                  <VStack align="start" flex="1" spacing={2}>
+                    <Text 
+                      fontSize="xl"
+                      fontWeight="bold"
+                      color="gray.800"
+                    >
+                      {getSessionDisplayTitle(session.title, session.workingDir)}
+                    </Text>
+                    <Input
+                      size="sm"
+                      placeholder="New title"
+                      defaultValue={getSessionDisplayTitle(session.title, session.workingDir)}
+                      onChange={(e) => {
+                        handleTitleSubmit(e.target.value);
+                      }}
+                    />
+                  </VStack>
                   <Badge colorScheme="blue" variant="subtle">
                     #{session.id.split('-')[0]}
                   </Badge>
@@ -113,14 +139,6 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
           {/* Action Buttons */}
           <VStack gap={2}>
             <Button
-              colorScheme="blue"
-              size="sm"
-              onClick={onNewSession}
-            >
-              <FiPlus />
-              New
-            </Button>
-            <Button
               variant={showSettings ? "solid" : "outline"}
               colorScheme="gray"
               size="sm"
@@ -137,11 +155,11 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
           <Box mt={4} p={4} bg="gray.50" rounded="md" border="1px" borderColor="gray.200">
             <VStack gap={4} align="stretch">
               <FormControl>
-                <FormLabel fontSize="sm">Project Name</FormLabel>
+                <FormLabel fontSize="sm">Session Title</FormLabel>
                 <Input
                   value={projectName}
                   onChange={(e) => onProjectNameChange(e.target.value)}
-                  placeholder="My Project"
+                  placeholder={getSessionDisplayTitle('', workingDir)}
                   size="sm"
                   bg="white"
                 />
@@ -167,7 +185,8 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
                   </Text>
                 </HStack>
                 <List fontSize="xs" color="blue.700">
-                  <ListItem>Set a project name to organize your sessions</ListItem>
+                  <ListItem>Set a session title to organize your conversations</ListItem>
+                  <ListItem>Default title is based on the working directory name</ListItem>
                   <ListItem>Working directory determines where Claude Code runs commands</ListItem>
                   <ListItem>Use absolute paths for working directory</ListItem>
                 </List>

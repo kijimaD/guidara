@@ -160,11 +160,20 @@ type SessionResponse struct {
 	WorkingDir string `json:"workingDir"`
 }
 
+// UpdateSessionTitleRequest defines model for UpdateSessionTitleRequest.
+type UpdateSessionTitleRequest struct {
+	// Title New title for the session
+	Title string `json:"title"`
+}
+
 // ClaudeQueryJSONRequestBody defines body for ClaudeQuery for application/json ContentType.
 type ClaudeQueryJSONRequestBody = ClaudeQueryRequest
 
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = CreateSessionRequest
+
+// UpdateSessionTitleJSONRequestBody defines body for UpdateSessionTitle for application/json ContentType.
+type UpdateSessionTitleJSONRequestBody = UpdateSessionTitleRequest
 
 // Getter for additional properties for ClaudeQueryResponse_PermissionDenials_Item. Returns the specified
 // element and whether it was found

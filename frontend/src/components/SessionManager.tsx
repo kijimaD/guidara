@@ -15,6 +15,7 @@ import {
   IconButton,
 } from '@chakra-ui/react';
 import { FiTrash2, FiClock, FiDollarSign } from 'react-icons/fi';
+import { getSessionDisplayTitle } from '../utils/sessionUtils';
 
 interface SessionManagerProps {
   onSessionSelect: (sessionId: string) => void;
@@ -49,8 +50,9 @@ const SessionManager: React.FC<SessionManagerProps> = ({
     .filter(session => {
       if (!filter.trim()) return true;
       const searchTerm = filter.toLowerCase();
+      const displayTitle = getSessionDisplayTitle(session.title, session.workingDir);
       return (
-        (session.projectName?.toLowerCase().includes(searchTerm)) ||
+        displayTitle.toLowerCase().includes(searchTerm) ||
         session.workingDir.toLowerCase().includes(searchTerm) ||
         session.id.toLowerCase().includes(searchTerm)
       );
@@ -154,7 +156,7 @@ const SessionManager: React.FC<SessionManagerProps> = ({
                     <Flex justify="space-between" align="center">
                       <HStack>
                         <Heading size="md" color="gray.800">
-                          {session.projectName || 'Untitled Session'}
+                          {getSessionDisplayTitle(session.title, session.workingDir)}
                         </Heading>
                         <Badge variant="outline" colorScheme="gray">
                           #{session.id.split('-')[0]}

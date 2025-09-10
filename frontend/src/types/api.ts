@@ -37,7 +37,7 @@ export interface ConversationTurn {
 
 export interface Session {
   id: string;
-  projectName?: string;
+  title?: string;  // Changed from projectName to title
   workingDir: string;
   conversationHistory: ConversationTurn[];
   createdAt: Date;

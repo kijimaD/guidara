@@ -100,6 +100,54 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
 
+  /api/sessions/{sessionId}/title:
+    patch:
+      summary: Update session title
+      description: Update the title of an existing session
+      operationId: updateSessionTitle
+      tags:
+        - Sessions
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          description: Session ID
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSessionTitleRequest'
+      responses:
+        '200':
+          description: Session title updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
 components:
   schemas:
     ClaudeQueryRequest:
@@ -310,6 +358,18 @@ components:
           type: integer
           description: Total number of conversation turns
           example: 0
+
+    UpdateSessionTitleRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          description: New title for the session
+          minLength: 1
+          maxLength: 255
+          example: "My Project Session"
 
   examples:
     SimpleQuery:

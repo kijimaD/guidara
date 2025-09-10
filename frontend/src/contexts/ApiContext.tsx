@@ -5,7 +5,8 @@ import type {
   ClaudeQueryResponse, 
   HealthResponse,
   CreateSessionRequest,
-  SessionResponse
+  SessionResponse,
+  UpdateSessionTitleRequest
 } from '../generated';
 import type { ApiError } from '../types/api';
 
@@ -13,6 +14,7 @@ interface ApiContextType {
   claudeQuery: (request: ClaudeQueryRequest) => Promise<ClaudeQueryResponse>;
   healthCheck: () => Promise<HealthResponse>;
   createSession: (request: CreateSessionRequest) => Promise<SessionResponse>;
+  updateSessionTitle: (sessionId: string, request: UpdateSessionTitleRequest) => Promise<SessionResponse>;
 }
 
 const ApiContext = createContext<ApiContextType | undefined>(undefined);
@@ -79,10 +81,23 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
     }
   }, [sessionsApi]);
 
+  const updateSessionTitle = useCallback(async (sessionId: string, request: UpdateSessionTitleRequest): Promise<SessionResponse> => {
+    try {
+      const response = await sessionsApi.updateSessionTitle(sessionId, request);
+      return response.data;
+    } catch (error: any) {
+      const apiError: ApiError = new Error(error.message || 'Session title update failed');
+      apiError.status = error.response?.status;
+      apiError.response = error.response?.data;
+      throw apiError;
+    }
+  }, [sessionsApi]);
+
   const value: ApiContextType = {
     claudeQuery,
     healthCheck,
     createSession,
+    updateSessionTitle,
   };
 
   return (

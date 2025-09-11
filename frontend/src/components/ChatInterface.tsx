@@ -56,25 +56,46 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onSessionChange
 }) => {
   const { claudeQueryAsync, claudeJobStatus, claudeJobResult } = useApi();
-  const { currentSession, createSession, addConversationTurn, setCurrentSessionId, updateSession, setSessionLoading, isSessionLoading, getSession, loadSessionFromBackend } = useSession();
+  const { currentSession, createSession, addConversationTurn, setCurrentSessionId, updateSession, setSessionLoading, isSessionLoading, getSession, loadSessionFromBackend, getDraftMessage, setDraftMessage, clearDraftMessage } = useSession();
   const [input, setInput] = useState('');
   const [workingDir] = useState('/tmp');
   const [projectName] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, setActiveJobs] = useState<Map<string, string>>(new Map()); // turnId -> jobId
   const [messageQueue, setMessageQueue] = useState<string[]>([]); // メッセージキュー
+  const previousSessionIdRef = useRef<string | undefined>(undefined);
 
   // Set current session when sessionId changes and load from backend
   useEffect(() => {
-    setCurrentSessionId(sessionId);
+    const previousSessionId = previousSessionIdRef.current;
     
-    // Load session details from backend if sessionId is provided
-    if (sessionId) {
-      loadSessionFromBackend(sessionId).catch(error => {
-        console.error('Failed to load session details:', error);
-      });
+    // セッションが実際に変更された場合のみ処理
+    if (previousSessionId !== sessionId) {
+      // 前のセッションがある場合、現在の入力内容を保存
+      if (previousSessionId && input.trim()) {
+        setDraftMessage(previousSessionId, input);
+      }
+      
+      // 新しいセッションの下書きメッセージを復元
+      if (sessionId) {
+        const draftMessage = getDraftMessage(sessionId);
+        setInput(draftMessage);
+      } else {
+        setInput('');
+      }
+      
+      // セッションID更新
+      setCurrentSessionId(sessionId);
+      previousSessionIdRef.current = sessionId;
+      
+      // Load session details from backend if sessionId is provided
+      if (sessionId) {
+        loadSessionFromBackend(sessionId).catch(error => {
+          console.error('Failed to load session details:', error);
+        });
+      }
     }
-  }, [sessionId, setCurrentSessionId, loadSessionFromBackend]);
+  }, [sessionId, setCurrentSessionId, loadSessionFromBackend, getDraftMessage, setDraftMessage, input]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -276,10 +297,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
   }, [currentSession, createSession, onSessionChange, projectName, workingDir, setSessionLoading, addConversationTurn, claudeQueryAsync, setActiveJobs, pollJobStatus, updateSession, processMessageQueue]);
 
-  // Direct input change handler - zero overhead
-  const handleInputChange = (newValue: string) => {
+  // Direct input change handler - リアルタイム保存は避けてフォーカス離脱時に保存
+  const handleInputChange = useCallback((newValue: string) => {
     setInput(newValue);
-  };
+  }, []);
+  
+  // 入力フィールドからフォーカスが離れる時に下書きを保存
+  const handleInputBlur = useCallback(() => {
+    if (sessionId && input.trim()) {
+      setDraftMessage(sessionId, input);
+    }
+  }, [sessionId, input, setDraftMessage]);
 
   // 入力フィールドは送信中でも有効にする（キューイング対応）
   const isInputDisabled = false;
@@ -337,15 +365,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     // セッションがローディング中の場合はキューに追加
     if (isSessionLoading(activeSession.id)) {
       setMessageQueue(prev => [...prev, message]);
-      // キューに追加した後で入力をクリア
+      // キューに追加した後で入力と下書きをクリア
       setInput('');
+      clearDraftMessage(activeSession.id);
       return;
     }
     
-    // 直接送信の場合も送信後に入力をクリア
+    // 直接送信の場合も送信後に入力と下書きをクリア
     setInput('');
+    clearDraftMessage(activeSession.id);
     await sendMessageInternal(message, activeSession.id);
-  }, [currentSession, createSession, onSessionChange, projectName, workingDir, setInput, isSessionLoading, sendMessageInternal]);
+  }, [currentSession, createSession, onSessionChange, projectName, workingDir, setInput, isSessionLoading, sendMessageInternal, clearDraftMessage]);
 
   return (
     <Flex direction="column" height="100vh">
@@ -396,6 +426,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             value={input}
             onChange={handleInputChange}
             onSend={handleSendMessage}
+            onBlur={handleInputBlur}
             disabled={isInputDisabled}
             placeholder="Ask Claude Code anything..."
             queueCount={messageQueue.length}

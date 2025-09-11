@@ -19,6 +19,10 @@ interface SessionContextType {
   setSessionLoading: (sessionId: string, isLoading: boolean) => void;
   isSessionLoading: (sessionId: string) => boolean;
   loadSessionsFromBackend: () => Promise<void>;
+  // Draft message管理
+  getDraftMessage: (sessionId: string) => string;
+  setDraftMessage: (sessionId: string, message: string) => void;
+  clearDraftMessage: (sessionId: string) => void;
 }
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
@@ -39,6 +43,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
   const [sessions, setSessions] = useState<Session[]>([]);
   const [currentSessionId, setCurrentSessionIdState] = useState<string | undefined>();
   const [loadingSessions, setLoadingSessions] = useState<Set<string>>(new Set());
+  const [draftMessages, setDraftMessages] = useState<Map<string, string>>(new Map());
   const api = useApi();
 
 
@@ -177,6 +182,12 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     try {
       await api.deleteSession(sessionId);
       setSessions(prev => prev.filter(session => session.id !== sessionId));
+      // 下書きメッセージもクリーンアップ
+      setDraftMessages(prev => {
+        const newMap = new Map(prev);
+        newMap.delete(sessionId);
+        return newMap;
+      });
       if (currentSessionId === sessionId) {
         setCurrentSessionIdState(undefined);
       }
@@ -276,6 +287,31 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     return loadingSessions.has(sessionId);
   }, [loadingSessions]);
 
+  // Draft message管理関数
+  const getDraftMessage = useCallback((sessionId: string): string => {
+    return draftMessages.get(sessionId) || '';
+  }, [draftMessages]);
+
+  const setDraftMessage = useCallback((sessionId: string, message: string): void => {
+    setDraftMessages(prev => {
+      const newMap = new Map(prev);
+      if (message.trim() === '') {
+        newMap.delete(sessionId);
+      } else {
+        newMap.set(sessionId, message);
+      }
+      return newMap;
+    });
+  }, []);
+
+  const clearDraftMessage = useCallback((sessionId: string): void => {
+    setDraftMessages(prev => {
+      const newMap = new Map(prev);
+      newMap.delete(sessionId);
+      return newMap;
+    });
+  }, []);
+
   const value: SessionContextType = {
     sessions,
     currentSession,
@@ -292,6 +328,9 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     setSessionLoading,
     isSessionLoading,
     loadSessionsFromBackend,
+    getDraftMessage,
+    setDraftMessage,
+    clearDraftMessage,
   };
 
   return (

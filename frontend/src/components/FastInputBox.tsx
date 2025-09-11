@@ -5,6 +5,7 @@ interface FastInputBoxProps {
   value: string;
   onChange: (value: string) => void;
   onSend: (message: string) => void;
+  onBlur?: () => void;
   disabled?: boolean;
   placeholder?: string;
   queueCount?: number; // キューに待機中のメッセージ数
@@ -14,6 +15,7 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
   value,
   onChange,
   onSend,
+  onBlur,
   disabled = false,
   placeholder = 'Type your message...',
   queueCount = 0,
@@ -72,6 +74,7 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
           onBlur={(e) => {
             e.target.style.borderColor = '#d1d5db';
             e.target.style.boxShadow = 'none';
+            onBlur?.();
           }}
         />
         <button

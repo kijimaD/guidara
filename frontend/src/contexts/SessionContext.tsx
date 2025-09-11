@@ -9,6 +9,7 @@ interface SessionContextType {
   loadingSessions: Set<string>;
   createSession: (title?: string, workingDir?: string) => Promise<Session>;
   getSession: (sessionId: string) => Session | undefined;
+  loadSessionFromBackend: (sessionId: string) => Promise<Session | undefined>;
   updateSession: (sessionId: string, updates: Partial<Session>) => void;
   updateSessionTitle: (sessionId: string, title: string) => Promise<void>;
   updateSessionAllowDangerous: (sessionId: string, allowDangerous: boolean) => Promise<void>;
@@ -75,6 +76,49 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     return sessions.find(session => session.id === sessionId);
   }, [sessions]);
 
+  const loadSessionFromBackend = useCallback(async (sessionId: string): Promise<Session | undefined> => {
+    try {
+      const sessionResponse = await api.getSession(sessionId);
+      
+      // Convert the SessionDetailResponse to our Session format
+      const session: Session = {
+        id: sessionResponse.id,
+        title: sessionResponse.title,
+        workingDir: sessionResponse.workingDir || '/tmp',
+        conversationHistory: sessionResponse.conversationHistory?.map(turn => ({
+          id: turn.id,
+          prompt: turn.prompt,
+          response: turn.response,
+          timestamp: new Date(turn.timestamp),
+          duration_ms: turn.duration_ms,
+          usage: turn.usage || {},
+          error: turn.error
+        })) || [],
+        createdAt: new Date(sessionResponse.createdAt),
+        lastActivity: new Date(sessionResponse.lastActivity || sessionResponse.createdAt),
+        totalTurns: sessionResponse.totalTurns || 0,
+        allowDangerous: sessionResponse.allowDangerous || false,
+      };
+
+      // Update the local sessions state with the loaded session
+      setSessions(prev => {
+        const existingIndex = prev.findIndex(s => s.id === sessionId);
+        if (existingIndex >= 0) {
+          const updated = [...prev];
+          updated[existingIndex] = session;
+          return updated;
+        } else {
+          return [...prev, session];
+        }
+      });
+
+      return session;
+    } catch (error) {
+      console.error('Failed to load session from backend:', sessionId, error);
+      return undefined;
+    }
+  }, [api]);
+
   const updateSession = useCallback((sessionId: string, updates: Partial<Session>): void => {
     console.log('updateSession called for sessionId:', sessionId, 'with updates:', updates);
     setSessions(prev => {
@@ -112,11 +156,15 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
       const request: UpdateSessionAllowDangerousRequest = {
         allowDangerous,
       };
-      const sessionResponse = await api.updateSessionAllowDangerous(sessionId, request);
-      const updatedSession = convertSessionResponseToSession(sessionResponse);
+      await api.updateSessionAllowDangerous(sessionId, request);
+      
+      // バックエンドの更新が成功した場合のみ、ローカルステートの allowDangerous フィールドのみを更新
+      // 会話履歴などの他のデータは保持する
       setSessions(prev => 
         prev.map(session => 
-          session.id === sessionId ? updatedSession : session
+          session.id === sessionId 
+            ? { ...session, allowDangerous, lastActivity: new Date() }
+            : session
         )
       );
     } catch (error) {
@@ -189,7 +237,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
         createdAt: new Date(metadata.createdAt),
         lastActivity: new Date(metadata.lastActivity),
         totalTurns: metadata.totalTurns,
-        allowDangerous: false, // Default value for sessions loaded from metadata
+        allowDangerous: false, // Will be loaded when session is accessed
       }));
       setSessions(loadedSessions);
     } catch (error) {
@@ -226,6 +274,7 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     loadingSessions,
     createSession,
     getSession,
+    loadSessionFromBackend,
     updateSession,
     updateSessionTitle,
     updateSessionAllowDangerous,

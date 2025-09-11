@@ -59,18 +59,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onSessionChange
 }) => {
   const { claudeQueryAsync, claudeJobStatus, claudeJobResult } = useApi();
-  const { currentSession, createSession, addConversationTurn, setCurrentSessionId, updateSession, setSessionLoading, isSessionLoading, getSession } = useSession();
+  const { currentSession, createSession, addConversationTurn, setCurrentSessionId, updateSession, setSessionLoading, isSessionLoading, getSession, loadSessionFromBackend, updateSessionAllowDangerous } = useSession();
   const [input, setInput] = useState('');
   const [workingDir] = useState('/tmp');
   const [projectName] = useState('');
-  const [dangerous, setDangerous] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, setActiveJobs] = useState<Map<string, string>>(new Map()); // turnId -> jobId
 
-  // Set current session when sessionId changes
+  // Set current session when sessionId changes and load from backend
   useEffect(() => {
     setCurrentSessionId(sessionId);
-  }, [sessionId, setCurrentSessionId]);
+    
+    // Load session details from backend if sessionId is provided
+    if (sessionId) {
+      loadSessionFromBackend(sessionId).catch(error => {
+        console.error('Failed to load session details:', error);
+      });
+    }
+  }, [sessionId, setCurrentSessionId, loadSessionFromBackend]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -242,13 +248,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         prompt: message,
         workingDir: activeSession.workingDir,
         outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
-        dangerous,
+        dangerous: activeSession.allowDangerous,
       };
       
-      // Only add sessionId for existing sessions with conversation history
-      if (activeSession.conversationHistory.length > 1) { // Changed from > 0 to > 1 because we just added the pending turn
-        requestParams.sessionId = activeSession.id;
-      }
+      // Always add sessionId for existing sessions
+      requestParams.sessionId = activeSession.id;
       
       // Start async job
       const jobResponse = await claudeQueryAsync(requestParams);
@@ -284,6 +288,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setSessionLoading(activeSession.id, false);
     }
   }, [currentSession, createSession, onSessionChange, projectName, workingDir, isSessionLoading, setInput, setSessionLoading, addConversationTurn, claudeQueryAsync, setActiveJobs, pollJobStatus, updateSession]);
+
+  // 危険な操作を許可するチェックボックスの変更ハンドラー
+  const handleDangerousChange = useCallback(async (checked: boolean) => {
+    if (currentSession) {
+      try {
+        await updateSessionAllowDangerous(currentSession.id, checked);
+      } catch (error) {
+        console.error('Failed to update session allow dangerous:', error);
+      }
+    }
+  }, [currentSession, updateSessionAllowDangerous]);
 
   return (
     <Flex direction="column" height="100vh">
@@ -327,8 +342,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       <VStack spacing={2} p={4} borderTop="1px" borderColor="gray.200" bg="white">
         <HStack justify="flex-end" w="full">
           <Checkbox
-            isChecked={dangerous}
-            onChange={(e) => setDangerous(e.target.checked)}
+            isChecked={currentSession?.allowDangerous || false}
+            onChange={(e) => handleDangerousChange(e.target.checked)}
             colorScheme="red"
             size="sm"
           >

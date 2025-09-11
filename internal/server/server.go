@@ -729,6 +729,7 @@ func (s *Impl) GetSession(c *gin.Context, sessionID string) {
 		CreatedAt:           sessionData.CreatedAt,
 		LastActivity:        sessionData.LastActivity,
 		TotalTurns:          sessionData.TotalTurns,
+		AllowDangerous:      &sessionData.AllowDangerous,
 		ConversationHistory: conversationHistory,
 	}
 

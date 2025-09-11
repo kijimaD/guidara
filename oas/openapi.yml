@@ -648,6 +648,10 @@ components:
           type: integer
           description: Total number of conversation turns
           example: 5
+        allowDangerous:
+          type: boolean
+          description: Allow dangerous operations flag
+          default: false
         conversationHistory:
           type: array
           description: Complete conversation history

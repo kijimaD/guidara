@@ -495,6 +495,12 @@ export interface SessionDetailResponse {
      */
     'totalTurns': number;
     /**
+     * Allow dangerous operations flag
+     * @type {boolean}
+     * @memberof SessionDetailResponse
+     */
+    'allowDangerous'?: boolean;
+    /**
      * Complete conversation history
      * @type {Array<ConversationTurn>}
      * @memberof SessionDetailResponse

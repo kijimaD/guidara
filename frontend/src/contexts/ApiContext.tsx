@@ -6,6 +6,7 @@ import type {
   HealthResponse,
   CreateSessionRequest,
   SessionResponse,
+  SessionDetailResponse,
   UpdateSessionTitleRequest,
   UpdateSessionAllowDangerousRequest,
   AsyncJobResponse,
@@ -23,7 +24,7 @@ interface ApiContextType {
   updateSessionTitle: (sessionId: string, request: UpdateSessionTitleRequest) => Promise<SessionResponse>;
   updateSessionAllowDangerous: (sessionId: string, request: UpdateSessionAllowDangerousRequest) => Promise<SessionResponse>;
   listSessions: () => Promise<SessionListResponse>;
-  getSession: (sessionId: string) => Promise<SessionResponse>;
+  getSession: (sessionId: string) => Promise<SessionDetailResponse>;
   deleteSession: (sessionId: string) => Promise<void>;
   getDirectories: (path?: string) => Promise<DirectoryListResponse>;
 }
@@ -152,7 +153,7 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
     }
   }, [sessionsApi]);
 
-  const getSession = useCallback(async (sessionId: string): Promise<SessionResponse> => {
+  const getSession = useCallback(async (sessionId: string): Promise<SessionDetailResponse> => {
     try {
       const response = await sessionsApi.getSession(sessionId);
       return response.data;

@@ -229,6 +229,9 @@ type JobStatusResponseStatus string
 
 // SessionDetailResponse defines model for SessionDetailResponse.
 type SessionDetailResponse struct {
+	// AllowDangerous Allow dangerous operations flag
+	AllowDangerous *bool `json:"allowDangerous,omitempty"`
+
 	// ConversationHistory Complete conversation history
 	ConversationHistory []ConversationTurn `json:"conversationHistory"`
 

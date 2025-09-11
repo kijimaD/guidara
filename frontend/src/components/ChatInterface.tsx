@@ -356,8 +356,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         overflowY="auto" 
         p={4}
         bg="gray.50"
+        display="flex"
+        justifyContent="center"
       >
-        <VStack gap={4} align="stretch">
+        <Box maxW="800px" w="100%">
+          <VStack gap={0} align="stretch">
           {/* Show load earlier messages button if there are hidden messages */}
           {hasHiddenMessages && (
             <Box textAlign="center" py={2}>
@@ -373,7 +376,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           )}
           
           {conversationHistory.map((turn: ConversationTurn) => (
-            <VStack key={turn.id} gap={2} align="stretch">
+            <VStack key={turn.id} gap={0} align="stretch">
               <ConversationTurnDisplay
                 turn={turn}
                 isSessionLoading={isCurrentSessionLoading}
@@ -382,19 +385,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           ))}
           
           <Box ref={messagesEndRef} />
-        </VStack>
+          </VStack>
+        </Box>
       </Box>
 
       {/* Input Area */}
-      <Box p={2} bg="white">
-        <FastInputBox
-          value={input}
-          onChange={handleInputChange}
-          onSend={handleSendMessage}
-          disabled={isInputDisabled}
-          placeholder="Ask Claude Code anything..."
-          queueCount={messageQueue.length}
-        />
+      <Box p={2} display="flex" justifyContent="center">
+        <Box maxW="800px" w="100%">
+          <FastInputBox
+            value={input}
+            onChange={handleInputChange}
+            onSend={handleSendMessage}
+            disabled={isInputDisabled}
+            placeholder="Ask Claude Code anything..."
+            queueCount={messageQueue.length}
+          />
+        </Box>
       </Box>
     </Flex>
   );

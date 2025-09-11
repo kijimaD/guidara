@@ -157,18 +157,18 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({
         </CodeBlock>
       );
     },
-    p: (props: any) => <Text mb={2} lineHeight="1.6">{props.children}</Text>,
+    p: (props: any) => <Text mb={2} fontSize="sm">{props.children}</Text>,
     h1: (props: any) => <Text fontSize="xl" fontWeight="bold" mb={2}>{props.children}</Text>,
     h2: (props: any) => <Text fontSize="lg" fontWeight="bold" mb={2}>{props.children}</Text>,
     h3: (props: any) => <Text fontSize="md" fontWeight="bold" mb={1}>{props.children}</Text>,
     ul: (props: any) => <Box as="ul" pl={4} mb={2}>{props.children}</Box>,
     ol: (props: any) => <Box as="ol" pl={4} mb={2}>{props.children}</Box>,
-    li: (props: any) => <Text as="li" mb={1}>{props.children}</Text>,
+    li: (props: any) => <Text as="li" mb={1} fontSize="sm">{props.children}</Text>,
   } as any), [CodeBlock]);
   
   return (
     <Flex
-      justify={type === 'user' ? 'flex-end' : 'flex-start'}
+      justify="flex-start"
       mb={4}
     >
       <Box
@@ -202,6 +202,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({
               color={isError ? 'red.700' : 'inherit'} 
               lineHeight="1.6"
               whiteSpace="pre-wrap"
+              fontSize="sm"
             >
               {content}
             </Text>

@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import {
+  Heading,
   Box,
   VStack,
   Button,
@@ -99,11 +100,9 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
       >
         <VStack spacing={0} align="stretch">
           {/* Header */}
-          <Box p={4} borderBottom="1px" borderColor="gray.200" bg="white">
-            <Flex justify="space-between" align="center" mb={3}>
-              <Text fontSize="lg" fontWeight="bold" color="gray.800">
-                Sessions
-              </Text>
+          <Box p={4} borderColor="gray.200" bg="white">
+              <Flex justify="space-between" align="center">
+              <Heading size="lg">Guidara</Heading>
               <HStack>
                 <IconButton
                   aria-label="Settings"
@@ -122,13 +121,12 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 </Button>
               </HStack>
             </Flex>
-            
           </Box>
 
           {/* Session List */}
-          <VStack spacing={1} align="stretch" p={2}>
+          <VStack align="stretch" px={2}>
             {sortedSessions.length === 0 ? (
-              <Box p={6} textAlign="center">
+              <Box textAlign="center">
                 <Text color="gray.500" fontSize="sm">
                   No sessions yet
                 </Text>

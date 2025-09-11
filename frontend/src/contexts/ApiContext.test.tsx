@@ -42,7 +42,7 @@ describe("ApiContext", () => {
       num_turns: 1,
       total_cost_usd: 0.001234,
       type: "result",
-      subtype: "success", 
+      subtype: "success",
       is_error: false,
       uuid: "test-uuid-456",
       usage: {

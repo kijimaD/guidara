@@ -89,16 +89,17 @@ describe("SessionContext", () => {
 
   test("SessionID生成パターンの確認", () => {
     // セッションID形式のテスト（UUID v4形式）
-    const sessionIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const sessionIdPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const mockSessionId = "550e8400-e29b-41d4-a716-446655440000";
-    
+
     expect(sessionIdPattern.test(mockSessionId)).toBe(true);
   });
 
   test("LocalStorage用のキー形式確認", () => {
     const storageKey = "guidara-sessions";
     const sessionKey = `${storageKey}-session-123`;
-    
+
     expect(storageKey).toBe("guidara-sessions");
     expect(sessionKey).toBe("guidara-sessions-session-123");
   });

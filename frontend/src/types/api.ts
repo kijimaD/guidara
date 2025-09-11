@@ -3,16 +3,16 @@ export type {
   ClaudeQueryRequest,
   ClaudeQueryResponse,
   ClaudeQueryResponseUsage,
-  HealthResponse
-} from '../generated';
+  HealthResponse,
+} from "../generated";
 
 // Re-export generated values and classes
 export {
   ClaudeQueryRequestOutputFormatEnum,
   Configuration,
   ClaudeApi,
-  HealthApi
-} from '../generated';
+  HealthApi,
+} from "../generated";
 
 // Extended ApiError interface for frontend error handling
 export interface ApiError extends Error {
@@ -36,7 +36,7 @@ export interface ConversationTurn {
 
 export interface Session {
   id: string;
-  title?: string;  // Changed from projectName to title
+  title?: string; // Changed from projectName to title
   workingDir: string;
   conversationHistory: ConversationTurn[];
   createdAt: Date;

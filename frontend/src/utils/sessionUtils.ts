@@ -4,23 +4,23 @@
  * @returns The last directory name or "Untitled Session" as fallback
  */
 export const getDefaultTitleFromPath = (workingDir: string): string => {
-  if (!workingDir || workingDir.trim() === '') {
-    return 'Untitled Session';
+  if (!workingDir || workingDir.trim() === "") {
+    return "Untitled Session";
   }
 
   // Remove trailing slashes
-  const cleanPath = workingDir.replace(/\/+$/, '');
-  
+  const cleanPath = workingDir.replace(/\/+$/, "");
+
   // Handle root directory
-  if (cleanPath === '' || cleanPath === '/') {
-    return 'Root';
+  if (cleanPath === "" || cleanPath === "/") {
+    return "Root";
   }
 
   // Extract the last part of the path
-  const pathParts = cleanPath.split('/');
+  const pathParts = cleanPath.split("/");
   const lastPart = pathParts[pathParts.length - 1];
-  
-  return lastPart || 'Untitled Session';
+
+  return lastPart || "Untitled Session";
 };
 
 /**
@@ -29,10 +29,13 @@ export const getDefaultTitleFromPath = (workingDir: string): string => {
  * @param workingDir - The working directory path
  * @returns The title to display
  */
-export const getSessionDisplayTitle = (title?: string, workingDir?: string): string => {
-  if (title && title.trim() !== '') {
+export const getSessionDisplayTitle = (
+  title?: string,
+  workingDir?: string,
+): string => {
+  if (title && title.trim() !== "") {
     return title.trim();
   }
-  
-  return getDefaultTitleFromPath(workingDir || '');
+
+  return getDefaultTitleFromPath(workingDir || "");
 };

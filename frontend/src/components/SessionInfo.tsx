@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   Box,
   Flex,
@@ -9,10 +9,10 @@ import {
   HStack,
   Input,
   Icon,
-} from '@chakra-ui/react';
-import { FiFolder, FiEdit3 } from 'react-icons/fi';
-import type { Session } from '../types/api';
-import { getSessionDisplayTitle } from '../utils/sessionUtils';
+} from "@chakra-ui/react";
+import { FiFolder, FiEdit3 } from "react-icons/fi";
+import type { Session } from "../types/api";
+import { getSessionDisplayTitle } from "../utils/sessionUtils";
 
 interface SessionInfoProps {
   session?: Session;
@@ -27,14 +27,16 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
   onWorkingDirChange: _onWorkingDirChange,
   onTitleChange,
 }) => {
-  const [currentTitle, setCurrentTitle] = useState('');
+  const [currentTitle, setCurrentTitle] = useState("");
 
   // Update local state when session changes
   useEffect(() => {
     if (session) {
-      setCurrentTitle(getSessionDisplayTitle(session.title, session.workingDir));
+      setCurrentTitle(
+        getSessionDisplayTitle(session.title, session.workingDir),
+      );
     } else {
-      setCurrentTitle('');
+      setCurrentTitle("");
     }
   }, [session]);
 
@@ -45,11 +47,19 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
     }
   };
 
-
-
   return (
     <Box mb={1}>
-      <Flex justify="space-between" align="center" gap={1} p={1} bg="white" rounded="sm" border="1px" borderColor="gray.200" minH="12">
+      <Flex
+        justify="space-between"
+        align="center"
+        gap={1}
+        p={1}
+        bg="white"
+        rounded="sm"
+        border="1px"
+        borderColor="gray.200"
+        minH="12"
+      >
         {session ? (
           <>
             {/* Editable Title - Left side */}
@@ -67,27 +77,27 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
                 bg="transparent"
                 border="none"
                 borderRadius="0"
-                _hover={{ 
+                _hover={{
                   bg: "gray.50",
-                  borderRadius: "sm"
+                  borderRadius: "sm",
                 }}
-                _focus={{ 
-                  bg: "white", 
+                _focus={{
+                  bg: "white",
                   border: "1px",
                   borderColor: "blue.400",
                   borderRadius: "sm",
                   boxShadow: "0 0 0 1px var(--chakra-colors-blue-400)",
-                  outline: "none"
+                  outline: "none",
                 }}
                 w="100%"
                 variant="unstyled"
                 placeholder="Enter session title"
                 cursor="text"
               />
-              <Icon 
-                as={FiEdit3} 
-                boxSize="2.5" 
-                color="gray.400" 
+              <Icon
+                as={FiEdit3}
+                boxSize="2.5"
+                color="gray.400"
                 _hover={{ color: "gray.600" }}
                 cursor="text"
               />
@@ -99,17 +109,23 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
             </HStack>
 
             {/* Working Directory - Center Right */}
-            <HStack spacing={1} fontSize="xs" color="gray.600" flexShrink={0} minW={0}>
+            <HStack
+              spacing={1}
+              fontSize="xs"
+              color="gray.600"
+              flexShrink={0}
+              minW={0}
+            >
               <Icon as={FiFolder} boxSize="3" />
               <Text fontFamily="mono" noOfLines={1} maxW="20">
-                {session.workingDir.split('/').pop() || session.workingDir}
+                {session.workingDir.split("/").pop() || session.workingDir}
               </Text>
             </HStack>
 
             {/* Badge - Right side */}
             <HStack spacing={1} flexShrink={0}>
               <Badge colorScheme="blue" variant="subtle" fontSize="xs" px="1">
-                #{session.id.split('-')[0]}
+                #{session.id.split("-")[0]}
               </Badge>
             </HStack>
           </>
@@ -124,7 +140,6 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
           </VStack>
         )}
       </Flex>
-
     </Box>
   );
 };

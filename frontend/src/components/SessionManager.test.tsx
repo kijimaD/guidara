@@ -41,7 +41,7 @@ describe("SessionManager", () => {
         totalTurns: 3,
       },
       {
-        id: "session-2", 
+        id: "session-2",
         projectName: "プロジェクトB",
         workingDir: "/home/user/projectB",
         conversationHistory: [],
@@ -63,7 +63,7 @@ describe("SessionManager", () => {
   test("セッション削除ハンドラーの型チェック", () => {
     const mockDeleteHandler = vi.fn();
     const mockSessionId = "session-to-delete";
-    const mockEvent = new MouseEvent('click');
+    const mockEvent = new MouseEvent("click");
 
     // ハンドラー型の確認
     expect(mockDeleteHandler).toBeDefined();

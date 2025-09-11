@@ -1,4 +1,8 @@
-import { ClaudeApi, HealthApi, ClaudeQueryRequestOutputFormatEnum } from "./generated/api";
+import {
+  ClaudeApi,
+  HealthApi,
+  ClaudeQueryRequestOutputFormatEnum,
+} from "./generated/api";
 
 // APIクライアントのモック
 vi.mock("./generated/api");
@@ -12,13 +16,13 @@ describe("Integration Tests", () => {
     // APIクライアントのインスタンス化確認
     expect(ClaudeApi).toBeDefined();
     expect(HealthApi).toBeDefined();
-    
+
     // 設定オブジェクトの型確認
     const mockConfiguration = {
       basePath: "http://localhost:8010",
       baseOptions: {},
     };
-    
+
     expect(mockConfiguration.basePath).toBe("http://localhost:8010");
   });
 
@@ -32,7 +36,7 @@ describe("Integration Tests", () => {
         sessionId: "integration-test-session",
         outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
       },
-      
+
       // バックエンドからのレスポンス
       response: {
         result: "✅ TypeScript + React フロントエンドのテストが完了しました！",
@@ -58,7 +62,8 @@ describe("Integration Tests", () => {
       turn: {
         id: "integration-turn-1",
         prompt: "TypeScript + React フロントエンドの実装をテストしてください",
-        response: "✅ TypeScript + React フロントエンドのテストが完了しました！",
+        response:
+          "✅ TypeScript + React フロントエンドのテストが完了しました！",
         timestamp: new Date("2023-01-01T12:00:00Z"),
         duration_ms: 3000,
         cost_usd: 0.025,
@@ -78,7 +83,9 @@ describe("Integration Tests", () => {
     };
 
     // 統合フローの型確認
-    expect(fullFlowTest.request.prompt).toBe("TypeScript + React フロントエンドの実装をテストしてください");
+    expect(fullFlowTest.request.prompt).toBe(
+      "TypeScript + React フロントエンドの実装をテストしてください",
+    );
     expect(fullFlowTest.request.outputFormat).toBe("json");
     expect(fullFlowTest.response.is_error).toBe(false);
     expect(fullFlowTest.response.result).toContain("✅");
@@ -178,10 +185,16 @@ describe("Integration Tests", () => {
     };
 
     // セッション管理フローの型確認
-    expect(sessionManagementTest.newSession.conversationHistory).toHaveLength(0);
-    expect(sessionManagementTest.continueRequest.sessionId).toBe("new-session-123");
+    expect(sessionManagementTest.newSession.conversationHistory).toHaveLength(
+      0,
+    );
+    expect(sessionManagementTest.continueRequest.sessionId).toBe(
+      "new-session-123",
+    );
     expect(sessionManagementTest.sessionMetadata.totalTurns).toBe(2);
-    expect(sessionManagementTest.sessionData.conversationHistory).toHaveLength(1);
+    expect(sessionManagementTest.sessionData.conversationHistory).toHaveLength(
+      1,
+    );
   });
 
   test("パフォーマンス指標型テスト", () => {

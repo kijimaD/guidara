@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   Modal,
   ModalOverlay,
@@ -15,8 +15,8 @@ import {
   HStack,
   Box,
   Text,
-} from '@chakra-ui/react';
-import DirectorySelector from './DirectorySelector';
+} from "@chakra-ui/react";
+import DirectorySelector from "./DirectorySelector";
 
 interface NewSessionDialogProps {
   isOpen: boolean;
@@ -29,28 +29,29 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
   onClose,
   onCreate,
 }) => {
-  const [projectName, setProjectName] = useState('');
-  const [workingDir, setWorkingDir] = useState('');
+  const [projectName, setProjectName] = useState("");
+  const [workingDir, setWorkingDir] = useState("");
   const [showDirectorySelector, setShowDirectorySelector] = useState(false);
 
   const handleCreate = () => {
     // Use project name or a default based on directory
-    const finalProjectName = projectName.trim() || workingDir.split('/').pop() || 'New Session';
-    const finalWorkingDir = workingDir.trim() || '/tmp';
-    
+    const finalProjectName =
+      projectName.trim() || workingDir.split("/").pop() || "New Session";
+    const finalWorkingDir = workingDir.trim() || "/tmp";
+
     onCreate(finalProjectName, finalWorkingDir);
-    
+
     // Reset form
-    setProjectName('');
-    setWorkingDir('');
+    setProjectName("");
+    setWorkingDir("");
     setShowDirectorySelector(false);
     onClose();
   };
 
   const handleCancel = () => {
     // Reset form
-    setProjectName('');
-    setWorkingDir('');
+    setProjectName("");
+    setWorkingDir("");
     setShowDirectorySelector(false);
     onClose();
   };
@@ -75,7 +76,7 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
                 If empty, will use the directory name as project name
               </Text>
             </FormControl>
-            
+
             <FormControl>
               <FormLabel fontSize="sm">Working Directory</FormLabel>
               <HStack>
@@ -89,7 +90,9 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
                 />
                 <Button
                   size="sm"
-                  onClick={() => setShowDirectorySelector(!showDirectorySelector)}
+                  onClick={() =>
+                    setShowDirectorySelector(!showDirectorySelector)
+                  }
                   variant="outline"
                 >
                   Browse
@@ -99,9 +102,16 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
                 Directory where Claude Code commands will run
               </Text>
             </FormControl>
-            
+
             {showDirectorySelector && (
-              <Box border="1px" borderColor="gray.200" rounded="md" p={3} maxH="300px" overflowY="auto">
+              <Box
+                border="1px"
+                borderColor="gray.200"
+                rounded="md"
+                p={3}
+                maxH="300px"
+                overflowY="auto"
+              >
                 <DirectorySelector
                   selectedPath={workingDir}
                   onPathChange={(path) => {
@@ -111,15 +121,28 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
                 />
               </Box>
             )}
-            
-            <Box bg="blue.50" p={3} rounded="md" border="1px" borderColor="blue.200">
+
+            <Box
+              bg="blue.50"
+              p={3}
+              rounded="md"
+              border="1px"
+              borderColor="blue.200"
+            >
               <Text fontSize="sm" color="blue.800" mb={2}>
                 <strong>About Sessions:</strong>
               </Text>
               <VStack align="start" spacing={1} fontSize="xs" color="blue.700">
-                <Text>• Each session has its own project name and working directory</Text>
-                <Text>• You can change these settings later in the session sidebar</Text>
-                <Text>• Sessions are saved locally and persist between browser sessions</Text>
+                <Text>
+                  • Each session has its own project name and working directory
+                </Text>
+                <Text>
+                  • You can change these settings later in the session sidebar
+                </Text>
+                <Text>
+                  • Sessions are saved locally and persist between browser
+                  sessions
+                </Text>
               </VStack>
             </Box>
           </VStack>

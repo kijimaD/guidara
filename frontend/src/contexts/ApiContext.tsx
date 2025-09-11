@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useCallback } from "react";
-import { Configuration, ClaudeApi, HealthApi, SessionsApi } from "../generated";
+import { ClaudeApi, HealthApi, SessionsApi } from "../generated";
 import type {
   ClaudeQueryRequest,
   ClaudeQueryResponse,
@@ -14,6 +14,7 @@ import type {
   SessionListResponse,
 } from "../generated";
 import type { ApiError, DirectoryListResponse } from "../types/api";
+import { API_CONFIG } from "../config/api";
 
 interface ApiContextType {
   claudeQueryAsync: (request: ClaudeQueryRequest) => Promise<AsyncJobResponse>;
@@ -47,20 +48,14 @@ export const useApi = (): ApiContextType => {
 
 interface ApiProviderProps {
   children: React.ReactNode;
-  baseURL?: string;
 }
 
 export const ApiProvider: React.FC<ApiProviderProps> = ({
   children,
-  baseURL = "http://localhost:8010",
 }) => {
-  const configuration = new Configuration({
-    basePath: baseURL,
-  });
-
-  const claudeApi = new ClaudeApi(configuration);
-  const healthApi = new HealthApi(configuration);
-  const sessionsApi = new SessionsApi(configuration);
+  const claudeApi = new ClaudeApi(API_CONFIG);
+  const healthApi = new HealthApi(API_CONFIG);
+  const sessionsApi = new SessionsApi(API_CONFIG);
 
   const claudeQueryAsync = useCallback(
     async (request: ClaudeQueryRequest): Promise<AsyncJobResponse> => {
@@ -244,7 +239,7 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
         const url = path
           ? `/api/directories?path=${encodeURIComponent(path)}`
           : "/api/directories";
-        const response = await fetch(`${baseURL}${url}`);
+        const response = await fetch(url); // 相対パスを使用
 
         if (!response.ok) {
           const errorData = await response.json();
@@ -260,7 +255,7 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
         throw apiError;
       }
     },
-    [baseURL],
+    [],
   );
 
   const value: ApiContextType = {

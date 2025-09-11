@@ -7,7 +7,7 @@ import { ApiProvider } from "./contexts/ApiContext";
 const App: React.FC = () => {
   return (
     <ChakraProvider>
-      <ApiProvider baseURL="http://localhost:8010">
+      <ApiProvider>
         <SessionProvider>
           <MainLayout />
         </SessionProvider>

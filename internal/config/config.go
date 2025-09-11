@@ -8,7 +8,7 @@ import (
 // Config holds the application configuration
 type Config struct {
 	Port              int    `env:"PORT" envDefault:"8010"`
-	Host              string `env:"HOST" envDefault:"localhost"`
+	Host              string `env:"HOST" envDefault:"0.0.0.0"`
 	ClaudeCodeCommand string `env:"CLAUDE_CODE_COMMAND" envDefault:"claude"`
 	ClaudeCodePath    string `env:"CLAUDE_CODE_PATH" envDefault:""`
 	BaseDirectory     string `env:"BASE_DIRECTORY" envDefault:"~/Project"`

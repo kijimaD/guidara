@@ -1,13 +1,34 @@
-import React from "react";
-import { Box, Flex, Text, HStack, Spinner } from "@chakra-ui/react";
+import React, { useState, useEffect } from "react";
+import { Box, Flex, Text, HStack, Spinner, VStack, Badge } from "@chakra-ui/react";
 
 interface LoadingIndicatorProps {
-  text?: string;
+  startTime?: Date;
 }
 
 const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({
-  text = "Claude is thinking...",
+  startTime,
 }) => {
+  const [elapsedTime, setElapsedTime] = useState(0);
+
+  // 経過時間を1秒ごとに更新
+  useEffect(() => {
+    if (!startTime) return;
+
+    const interval = setInterval(() => {
+      const elapsed = Math.floor((new Date().getTime() - startTime.getTime()) / 1000);
+      setElapsedTime(elapsed);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [startTime]);
+
+  // 経過時間を表示用にフォーマット
+  const formatElapsedTime = (seconds: number): string => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
   const formatTime = (date: Date | string): string => {
     try {
       const dateObj = date instanceof Date ? date : new Date(date);
@@ -59,9 +80,16 @@ const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({
         {/* Loading Content */}
         <HStack gap={3}>
           <Spinner size="sm" color="blue.500" />
-          <Text color="gray.600" fontSize="sm">
-            {text}
-          </Text>
+          <VStack gap={1} align="flex-start" flex="1">
+            <Text color="gray.600" fontSize="sm">
+              Claude is thinking...
+            </Text>
+            {startTime && (
+              <Badge colorScheme="gray" fontSize="xs">
+                実行時間: {formatElapsedTime(elapsedTime)}
+              </Badge>
+            )}
+          </VStack>
         </HStack>
       </Box>
     </Flex>

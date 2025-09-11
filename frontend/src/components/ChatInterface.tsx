@@ -20,7 +20,8 @@ import { getDefaultTitleFromPath } from "../utils/sessionUtils";
 const ConversationTurnDisplay = memo<{
   turn: ConversationTurn;
   isSessionLoading: boolean;
-}>(({ turn, isSessionLoading }) => {
+  activeJobs: Map<string, { jobId: string; startTime: Date }>;
+}>(({ turn, isSessionLoading, activeJobs }) => {
   return (
     <>
       <MessageBubble
@@ -40,7 +41,9 @@ const ConversationTurnDisplay = memo<{
           }}
         />
       ) : isSessionLoading ? (
-        <LoadingIndicator />
+        <LoadingIndicator 
+          startTime={activeJobs.get(turn.id)?.startTime}
+        />
       ) : null}
     </>
   );
@@ -76,7 +79,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [workingDir] = useState("/tmp");
   const [projectName] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [, setActiveJobs] = useState<Map<string, string>>(new Map()); // turnId -> jobId
+  const [activeJobs, setActiveJobs] = useState<Map<string, { jobId: string; startTime: Date }>>(new Map()); // turnId -> {jobId, startTime}
   const [messageQueue, setMessageQueue] = useState<string[]>([]); // メッセージキュー
   const previousSessionIdRef = useRef<string | undefined>(undefined);
 
@@ -310,7 +313,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         }
 
         // Track the job for this turn
-        setActiveJobs((prev) => new Map(prev).set(turnId, jobResponse.jobId));
+        setActiveJobs((prev) => new Map(prev).set(turnId, { 
+          jobId: jobResponse.jobId, 
+          startTime: new Date() 
+        }));
 
         // Start polling for job completion
         pollJobStatus(jobResponse.jobId, turnId, finalSessionId);
@@ -481,6 +487,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 <ConversationTurnDisplay
                   turn={turn}
                   isSessionLoading={isCurrentSessionLoading}
+                  activeJobs={activeJobs}
                 />
               </VStack>
             ))}

@@ -6,3 +6,6 @@ internal/server/dist/*
 !internal/server/dist/.gitignore
 
 senrigan
+
+sessions
+logs

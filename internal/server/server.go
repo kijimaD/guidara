@@ -2,12 +2,17 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
+	"os/user"
 	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -15,6 +20,9 @@ import (
 	"guidara/internal/claude"
 	"guidara/internal/config"
 	"guidara/internal/generated"
+	"guidara/internal/jobs"
+	"guidara/internal/logger"
+	"guidara/internal/session"
 )
 
 const (
@@ -22,60 +30,88 @@ const (
 	defaultWorkingDir = "/tmp"
 )
 
+// DirectoryEntry represents a directory entry
+type DirectoryEntry struct {
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	IsDir    bool   `json:"isDir"`
+	Modified string `json:"modified"`
+}
+
+// DirectoryListResponse represents the response for directory listing
+type DirectoryListResponse struct {
+	BaseDirectory string           `json:"baseDirectory"`
+	CurrentPath   string           `json:"currentPath"`
+	Directories   []DirectoryEntry `json:"directories"`
+	Error         *string          `json:"error,omitempty"`
+}
+
 // Server represents the HTTP server
 type Server struct {
-	cfg       *config.Config
-	Router    *gin.Engine
-	claudeAPI claude.APIExecutorInterface
+	cfg            *config.Config
+	Router         *gin.Engine
+	claudeAPI      claude.APIExecutorInterface
+	sessionStorage *session.Storage
 }
 
 // Impl implements the generated ServerInterface
 type Impl struct {
-	cfg       *config.Config
-	claudeAPI claude.APIExecutorInterface
+	cfg            *config.Config
+	claudeAPI      claude.APIExecutorInterface
+	jobManager     *jobs.Manager
+	sessionStorage *session.Storage
 }
 
 // NewServerImpl creates a new server implementation
-func NewServerImpl(cfg *config.Config) *Impl {
+func NewServerImpl(cfg *config.Config, sessionStorage *session.Storage) *Impl {
+	claudeAPI := claude.NewAPIExecutor(cfg)
 	return &Impl{
-		cfg:       cfg,
-		claudeAPI: claude.NewAPIExecutor(cfg),
+		cfg:            cfg,
+		claudeAPI:      claudeAPI,
+		jobManager:     jobs.NewManager(claudeAPI, sessionStorage),
+		sessionStorage: sessionStorage,
 	}
 }
 
 // NewServerImplWithAPI creates a server implementation with a custom API executor (for testing)
-func NewServerImplWithAPI(cfg *config.Config, api claude.APIExecutorInterface) *Impl {
+func NewServerImplWithAPI(cfg *config.Config, api claude.APIExecutorInterface, sessionStorage *session.Storage) *Impl {
 	return &Impl{
-		cfg:       cfg,
-		claudeAPI: api,
+		cfg:            cfg,
+		claudeAPI:      api,
+		jobManager:     jobs.NewManager(api, sessionStorage),
+		sessionStorage: sessionStorage,
 	}
 }
 
 // NewGin creates a new Gin server with the provided configuration
-func NewGin(cfg *config.Config) *Server {
-	return NewGinWithAPI(cfg, claude.NewAPIExecutor(cfg))
+func NewGin(cfg *config.Config, sessionStorage *session.Storage) *Server {
+	return NewGinWithAPI(cfg, claude.NewAPIExecutor(cfg), sessionStorage)
 }
 
 // NewGinWithAPI creates a new Gin server with a custom API executor (for testing)
-func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface) *Server {
+func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface, sessionStorage *session.Storage) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 
 	// Add middleware
-	router.Use(gin.Logger())
+	router.Use(customLoggerMiddleware())
 	router.Use(gin.Recovery())
 
 	server := &Server{
-		cfg:       cfg,
-		Router:    router,
-		claudeAPI: claudeAPI,
+		cfg:            cfg,
+		Router:         router,
+		claudeAPI:      claudeAPI,
+		sessionStorage: sessionStorage,
 	}
 
 	// Create server implementation with the provided API
-	serverImpl := NewServerImplWithAPI(cfg, claudeAPI)
+	serverImpl := NewServerImplWithAPI(cfg, claudeAPI, sessionStorage)
 
 	// Register generated handlers
 	generated.RegisterHandlers(router, serverImpl)
+
+	// Add custom directory listing endpoint
+	router.GET("/api/directories", server.handleDirectoryList)
 
 	// Serve Vite built frontend
 	router.Static("/assets", "./internal/server/dist/assets")
@@ -94,8 +130,8 @@ func (s *Server) Start(_ context.Context) error {
 	return http.ListenAndServe(addr, s.Router)
 }
 
-// ClaudeQuery implements the generated ServerInterface for Claude API queries
-func (s *Impl) ClaudeQuery(c *gin.Context) {
+// ClaudeQueryAsync implements the generated ServerInterface for async Claude API queries
+func (s *Impl) ClaudeQueryAsync(c *gin.Context) {
 	var req generated.ClaudeQueryRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(400, generated.ApiError{
@@ -115,8 +151,8 @@ func (s *Impl) ClaudeQuery(c *gin.Context) {
 		return
 	}
 
-	// Execute query
-	response, err := s.claudeAPI.ExecuteWithTimeout(claudeReq, 2*time.Minute)
+	// Start async job
+	jobID, err := s.jobManager.StartJob(claudeReq)
 	if err != nil {
 		c.JSON(500, generated.ApiError{
 			Error:   "internal_server_error",
@@ -125,15 +161,98 @@ func (s *Impl) ClaudeQuery(c *gin.Context) {
 		return
 	}
 
-	// Convert response
-	genResponse := s.convertResponse(response)
-
-	// Return response
-	statusCode := 200
-	if genResponse.IsError {
-		statusCode = 400
+	// Return job info
+	response := generated.AsyncJobResponse{
+		JobId:     jobID,
+		Status:    generated.AsyncJobResponseStatusPending,
+		CreatedAt: time.Now(),
 	}
-	c.JSON(statusCode, genResponse)
+
+	if claudeReq.SessionID != "" {
+		response.SessionId = &claudeReq.SessionID
+	}
+
+	c.JSON(202, response)
+}
+
+// ClaudeJobStatus implements the generated ServerInterface for job status queries
+func (s *Impl) ClaudeJobStatus(c *gin.Context, jobID string) {
+	job, err := s.jobManager.GetJobStatus(jobID)
+	if err != nil {
+		c.JSON(404, generated.ApiError{
+			Error:   "not_found",
+			Message: err.Error(),
+		})
+		return
+	}
+
+	// Convert job status
+	var status generated.JobStatusResponseStatus
+	switch job.Status {
+	case jobs.StatusPending:
+		status = generated.JobStatusResponseStatusPending
+	case jobs.StatusRunning:
+		status = generated.JobStatusResponseStatusRunning
+	case jobs.StatusCompleted:
+		status = generated.JobStatusResponseStatusCompleted
+	case jobs.StatusFailed:
+		status = generated.JobStatusResponseStatusFailed
+	}
+
+	response := generated.JobStatusResponse{
+		JobId:     job.ID,
+		Status:    status,
+		CreatedAt: job.CreatedAt,
+	}
+
+	if job.StartedAt != nil {
+		response.StartedAt = job.StartedAt
+	}
+	if job.CompletedAt != nil {
+		response.CompletedAt = job.CompletedAt
+	}
+	if job.SessionID != "" {
+		response.SessionId = &job.SessionID
+	}
+	if job.Progress != nil {
+		response.Progress = &struct {
+			Message    *string `json:"message,omitempty"`
+			Percentage *int    `json:"percentage,omitempty"`
+		}{
+			Message: &job.Progress.Message,
+		}
+		if job.Progress.Percentage > 0 {
+			response.Progress.Percentage = &job.Progress.Percentage
+		}
+	}
+	if job.Error != "" {
+		response.Error = &job.Error
+	}
+
+	c.JSON(200, response)
+}
+
+// ClaudeJobResult implements the generated ServerInterface for job result queries
+func (s *Impl) ClaudeJobResult(c *gin.Context, jobID string) {
+	result, err := s.jobManager.GetJobResult(jobID)
+	if err != nil {
+		if err.Error() == "job result no longer available" {
+			c.JSON(410, generated.ApiError{
+				Error:   "gone",
+				Message: "Job result no longer available",
+			})
+		} else {
+			c.JSON(404, generated.ApiError{
+				Error:   "not_found",
+				Message: err.Error(),
+			})
+		}
+		return
+	}
+
+	// Convert response
+	genResponse := s.convertResponse(result)
+	c.JSON(200, genResponse)
 }
 
 // validateAndConvertRequest validates the request and converts it to internal format
@@ -204,15 +323,14 @@ func (s *Impl) setDefaults(req *claude.QueryRequest) {
 // convertResponse converts internal response to generated response
 func (s *Impl) convertResponse(response *claude.QueryResponse) generated.ClaudeQueryResponse {
 	genResponse := generated.ClaudeQueryResponse{
-		Result:       response.Result,
-		SessionId:    response.SessionID,
-		DurationMs:   response.DurationMs,
-		NumTurns:     response.NumTurns,
-		TotalCostUsd: response.TotalCostUsd,
-		Type:         response.Type,
-		Subtype:      response.Subtype,
-		IsError:      response.IsError,
-		Uuid:         response.UUID,
+		Result:     response.Result,
+		SessionId:  response.SessionID,
+		DurationMs: response.DurationMs,
+		NumTurns:   response.NumTurns,
+		Type:       response.Type,
+		Subtype:    response.Subtype,
+		IsError:    response.IsError,
+		Uuid:       response.UUID,
 	}
 
 	if response.DurationAPIMs > 0 {
@@ -315,14 +433,42 @@ func (s *Impl) CreateSession(c *gin.Context) {
 	sessionID := generateUUID()
 	now := time.Now()
 
+	// Create session data for storage
+	newSession := &session.Session{
+		ID:                  sessionID,
+		WorkingDir:          workingDir,
+		ConversationHistory: []session.ConversationTurn{},
+		CreatedAt:           now,
+		LastActivity:        now,
+		TotalTurns:          0,
+	}
+
+	// Set title from project name if provided
+	if request.ProjectName != nil && *request.ProjectName != "" {
+		newSession.Title = request.ProjectName
+	}
+
+	// Save session to storage
+	if err := s.sessionStorage.SaveSession(newSession); err != nil {
+		c.JSON(500, generated.ApiError{
+			Error:   "internal_server_error",
+			Message: "Failed to save session",
+			Details: &map[string]interface{}{
+				"error": err.Error(),
+			},
+		})
+		return
+	}
+
 	// Create session response
+	allowDangerous := false // デフォルトは危険な操作を許可しない
 	response := generated.SessionResponse{
-		Id:           sessionID,
-		WorkingDir:   workingDir,
-		CreatedAt:    now,
-		LastActivity: &now,
-		TotalCost:    0.0,
-		TotalTurns:   0,
+		Id:             sessionID,
+		WorkingDir:     workingDir,
+		CreatedAt:      now,
+		LastActivity:   &now,
+		TotalTurns:     0,
+		AllowDangerous: &allowDangerous,
 	}
 
 	if request.ProjectName != nil {
@@ -385,20 +531,362 @@ func (s *Impl) UpdateSessionTitle(c *gin.Context, sessionID string) {
 		return
 	}
 
-	// Since this is a stateless API that doesn't maintain session persistence,
-	// we return a mock session response with the updated title
-	now := time.Now()
+	// Update session title in storage
+	if err := s.sessionStorage.UpdateSessionTitle(sessionID, &request.Title); err != nil {
+		if strings.Contains(err.Error(), "セッションが見つかりません") {
+			c.JSON(404, generated.ApiError{
+				Error:   "not_found",
+				Message: "Session not found",
+				Details: &map[string]interface{}{
+					"sessionId": sessionID,
+				},
+			})
+		} else {
+			c.JSON(500, generated.ApiError{
+				Error:   "internal_server_error",
+				Message: "Failed to update session title",
+				Details: &map[string]interface{}{
+					"error": err.Error(),
+				},
+			})
+		}
+		return
+	}
+
+	// Load the updated session to return current data
+	updatedSession, err := s.sessionStorage.LoadSession(sessionID)
+	if err != nil {
+		c.JSON(500, generated.ApiError{
+			Error:   "internal_server_error",
+			Message: "Failed to load updated session",
+			Details: &map[string]interface{}{
+				"error": err.Error(),
+			},
+		})
+		return
+	}
+
+	// Create response
 	response := generated.SessionResponse{
-		Id:           sessionID,
-		ProjectName:  &request.Title,      // Using ProjectName to maintain compatibility
-		WorkingDir:   defaultWorkingDir,   // Default working directory since we don't persist sessions
-		CreatedAt:    now.Add(-time.Hour), // Mock creation time (1 hour ago)
-		LastActivity: &now,
-		TotalCost:    0.0, // Default values since this is a mock response
-		TotalTurns:   0,
+		Id:             updatedSession.ID,
+		WorkingDir:     updatedSession.WorkingDir,
+		CreatedAt:      updatedSession.CreatedAt,
+		LastActivity:   &updatedSession.LastActivity,
+		TotalTurns:     updatedSession.TotalTurns,
+		AllowDangerous: &updatedSession.AllowDangerous,
+	}
+
+	if updatedSession.Title != nil {
+		response.ProjectName = updatedSession.Title
 	}
 
 	c.JSON(200, response)
+}
+
+// UpdateSessionAllowDangerous セッションの危険な操作許可フラグを更新する
+func (s *Impl) UpdateSessionAllowDangerous(c *gin.Context, sessionID string) {
+	// Request body parsing
+	var request generated.UpdateSessionAllowDangerousRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(400, generated.ApiError{
+			Error:   "invalid_request",
+			Message: "Invalid request body",
+		})
+		return
+	}
+
+	// Update session allow dangerous flag
+	err := s.sessionStorage.UpdateSessionAllowDangerous(sessionID, request.AllowDangerous)
+	if err != nil {
+		c.JSON(500, generated.ApiError{
+			Error:   "internal_server_error",
+			Message: "Failed to update session allow dangerous flag",
+		})
+		return
+	}
+
+	// Get updated session
+	updatedSession, err := s.sessionStorage.LoadSession(sessionID)
+	if err != nil {
+		c.JSON(500, generated.ApiError{
+			Error:   "internal_server_error",
+			Message: "Failed to load updated session",
+		})
+		return
+	}
+
+	// Create response
+	response := generated.SessionResponse{
+		Id:             updatedSession.ID,
+		WorkingDir:     updatedSession.WorkingDir,
+		CreatedAt:      updatedSession.CreatedAt,
+		LastActivity:   &updatedSession.LastActivity,
+		TotalTurns:     updatedSession.TotalTurns,
+		AllowDangerous: &updatedSession.AllowDangerous,
+	}
+
+	if updatedSession.Title != nil {
+		response.ProjectName = updatedSession.Title
+	}
+
+	c.JSON(200, response)
+}
+
+// ListSessions implements the generated ServerInterface for session listing
+func (s *Impl) ListSessions(c *gin.Context) {
+	// Get all session metadata from storage
+	sessionMetadata, err := s.sessionStorage.ListSessions()
+	if err != nil {
+		c.JSON(500, generated.ApiError{
+			Error:   "internal_server_error",
+			Message: "Failed to retrieve sessions",
+			Details: &map[string]interface{}{
+				"error": err.Error(),
+			},
+		})
+		return
+	}
+
+	// Convert to generated types
+	sessions := make([]generated.SessionMetadata, len(sessionMetadata))
+	for i, meta := range sessionMetadata {
+		sessions[i] = generated.SessionMetadata{
+			Id:           meta.ID,
+			Title:        meta.Title,
+			WorkingDir:   meta.WorkingDir,
+			CreatedAt:    meta.CreatedAt,
+			LastActivity: meta.LastActivity,
+			TotalTurns:   meta.TotalTurns,
+			FileSize:     int(meta.FileSize),
+		}
+	}
+
+	response := generated.SessionListResponse{
+		Sessions: sessions,
+	}
+
+	c.JSON(200, response)
+}
+
+// GetSession implements the generated ServerInterface for session retrieval
+func (s *Impl) GetSession(c *gin.Context, sessionID string) {
+	// Validate session ID format
+	if !s.claudeAPI.ValidateSessionID(sessionID) {
+		c.JSON(400, generated.ApiError{
+			Error:   "bad_request",
+			Message: "Invalid session ID format",
+			Details: &map[string]interface{}{
+				"field":    "sessionId",
+				"value":    sessionID,
+				"expected": "UUID v4 format",
+			},
+		})
+		return
+	}
+
+	// Load session from storage
+	sessionData, err := s.sessionStorage.LoadSession(sessionID)
+	if err != nil {
+		if strings.Contains(err.Error(), "セッションが見つかりません") {
+			c.JSON(404, generated.ApiError{
+				Error:   "not_found",
+				Message: "Session not found",
+				Details: &map[string]interface{}{
+					"sessionId": sessionID,
+				},
+			})
+		} else {
+			c.JSON(500, generated.ApiError{
+				Error:   "internal_server_error",
+				Message: "Failed to load session",
+				Details: &map[string]interface{}{
+					"error": err.Error(),
+				},
+			})
+		}
+		return
+	}
+
+	// Convert conversation history to generated types
+	conversationHistory := make([]generated.ConversationTurn, len(sessionData.ConversationHistory))
+	for i, turn := range sessionData.ConversationHistory {
+		conversationHistory[i] = generated.ConversationTurn{
+			Id:         turn.ID,
+			Prompt:     turn.Prompt,
+			Response:   turn.Response,
+			Timestamp:  turn.Timestamp,
+			DurationMs: turn.DurationMs,
+			Usage:      turn.Usage,
+			Error:      turn.Error,
+		}
+	}
+
+	// Create response
+	response := generated.SessionDetailResponse{
+		Id:                  sessionData.ID,
+		Title:               sessionData.Title,
+		WorkingDir:          sessionData.WorkingDir,
+		CreatedAt:           sessionData.CreatedAt,
+		LastActivity:        sessionData.LastActivity,
+		TotalTurns:          sessionData.TotalTurns,
+		ConversationHistory: conversationHistory,
+	}
+
+	c.JSON(200, response)
+}
+
+// DeleteSession implements the generated ServerInterface for session deletion
+func (s *Impl) DeleteSession(c *gin.Context, sessionID string) {
+	// Validate session ID format
+	if !s.claudeAPI.ValidateSessionID(sessionID) {
+		c.JSON(400, generated.ApiError{
+			Error:   "bad_request",
+			Message: "Invalid session ID format",
+			Details: &map[string]interface{}{
+				"field":    "sessionId",
+				"value":    sessionID,
+				"expected": "UUID v4 format",
+			},
+		})
+		return
+	}
+
+	// Delete session from storage
+	if err := s.sessionStorage.DeleteSession(sessionID); err != nil {
+		if strings.Contains(err.Error(), "削除対象のセッションが見つかりません") {
+			c.JSON(404, generated.ApiError{
+				Error:   "not_found",
+				Message: "Session not found",
+				Details: &map[string]interface{}{
+					"sessionId": sessionID,
+				},
+			})
+		} else {
+			c.JSON(500, generated.ApiError{
+				Error:   "internal_server_error",
+				Message: "Failed to delete session",
+				Details: &map[string]interface{}{
+					"error": err.Error(),
+				},
+			})
+		}
+		return
+	}
+
+	// Return 204 No Content for successful deletion
+	c.Status(204)
+}
+
+// handleDirectoryList handles GET /api/directories
+func (s *Server) handleDirectoryList(c *gin.Context) {
+	// Get and expand base directory from config
+	baseDir := strings.TrimSpace(s.cfg.BaseDirectory)
+	expandedBaseDir, err := expandHomePath(baseDir)
+	if err != nil {
+		c.JSON(400, DirectoryListResponse{
+			BaseDirectory: baseDir,
+			CurrentPath:   "",
+			Directories:   []DirectoryEntry{},
+			Error:         &[]string{fmt.Sprintf("Failed to expand base directory: %v", err)}[0],
+		})
+		return
+	}
+
+	// Get optional path parameter to list subdirectories
+	path := c.Query("path")
+	var currentPath string
+
+	if path == "" {
+		// Start from base directory
+		currentPath = expandedBaseDir
+	} else {
+		// Expand home directory if provided in path parameter
+		expandedPath, err := expandHomePath(path)
+		if err != nil {
+			errMsg := fmt.Sprintf("Failed to expand home path: %v", err)
+			c.JSON(400, DirectoryListResponse{
+				BaseDirectory: expandedBaseDir,
+				CurrentPath:   path,
+				Directories:   []DirectoryEntry{},
+				Error:         &errMsg,
+			})
+			return
+		}
+
+		// Validate that path is within the base directory
+		if !strings.HasPrefix(expandedPath, expandedBaseDir) {
+			errMsg := "Path not within allowed base directory"
+			c.JSON(400, DirectoryListResponse{
+				BaseDirectory: expandedBaseDir,
+				CurrentPath:   path,
+				Directories:   []DirectoryEntry{},
+				Error:         &errMsg,
+			})
+			return
+		}
+		currentPath = expandedPath
+	}
+
+	// List directories in the current path
+	var directories []DirectoryEntry
+	entries, err := os.ReadDir(currentPath)
+	if err != nil {
+		errMsg := fmt.Sprintf("Failed to read directory: %v", err)
+		c.JSON(400, DirectoryListResponse{
+			BaseDirectory: expandedBaseDir,
+			CurrentPath:   currentPath,
+			Directories:   []DirectoryEntry{},
+			Error:         &errMsg,
+		})
+		return
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			info, err := entry.Info()
+			if err != nil {
+				continue // Skip entries we can't get info for
+			}
+			directories = append(directories, DirectoryEntry{
+				Name:     entry.Name(),
+				Path:     filepath.Join(currentPath, entry.Name()),
+				IsDir:    true,
+				Modified: info.ModTime().Format(time.RFC3339),
+			})
+		}
+	}
+
+	// Sort directories by name
+	sort.Slice(directories, func(i, j int) bool {
+		return directories[i].Name < directories[j].Name
+	})
+
+	response := DirectoryListResponse{
+		BaseDirectory: expandedBaseDir,
+		CurrentPath:   currentPath,
+		Directories:   directories,
+		Error:         nil,
+	}
+
+	c.JSON(200, response)
+}
+
+// expandHomePath expands ~ to the user's home directory
+func expandHomePath(path string) (string, error) {
+	if path == "~" || strings.HasPrefix(path, "~/") {
+		usr, err := user.Current()
+		if err != nil {
+			return path, err
+		}
+
+		if path == "~" {
+			return usr.HomeDir, nil
+		}
+
+		return filepath.Join(usr.HomeDir, path[2:]), nil
+	}
+
+	return path, nil
 }
 
 // generateUUID creates a UUID v4 string
@@ -416,4 +904,124 @@ func generateUUID() string {
 
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
 		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// responseWriter wraps gin.ResponseWriter to capture response body
+type responseWriter struct {
+	gin.ResponseWriter
+	body *bytes.Buffer
+}
+
+func (w *responseWriter) Write(b []byte) (int, error) {
+	w.body.Write(b)
+	return w.ResponseWriter.Write(b)
+}
+
+// customLoggerMiddleware creates a custom logging middleware using slog
+func customLoggerMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		path := c.Request.URL.Path
+		raw := c.Request.URL.RawQuery
+
+		// Read request body
+		requestBody := ""
+		if c.Request.Body != nil {
+			bodyBytes, err := io.ReadAll(c.Request.Body)
+			if err == nil {
+				requestBody = string(bodyBytes)
+				// Restore the body for further processing
+				c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+			}
+		}
+
+		// Wrap the response writer to capture response body
+		responseBody := &bytes.Buffer{}
+		wrappedWriter := &responseWriter{
+			ResponseWriter: c.Writer,
+			body:           responseBody,
+		}
+		c.Writer = wrappedWriter
+
+		// Capture request headers (excluding sensitive ones)
+		requestHeaders := make(map[string]string)
+		for name, values := range c.Request.Header {
+			// Skip sensitive headers
+			if strings.ToLower(name) != "authorization" && strings.ToLower(name) != "cookie" {
+				if len(values) > 0 {
+					requestHeaders[name] = values[0]
+				}
+			}
+		}
+
+		// Capture query parameters
+		queryParams := make(map[string]string)
+		for key, values := range c.Request.URL.Query() {
+			if len(values) > 0 {
+				queryParams[key] = values[0]
+			}
+		}
+
+		// Build request log
+		requestLog := logger.APIRequestLog{
+			Method:      c.Request.Method,
+			Path:        path,
+			ClientIP:    c.ClientIP(),
+			UserAgent:   c.GetHeader("User-Agent"),
+			Headers:     requestHeaders,
+			QueryParams: queryParams,
+			RequestBody: requestBody,
+			RequestSize: len(requestBody),
+			Timestamp:   start.Format(time.RFC3339),
+		}
+
+		// Log detailed request for API endpoints (not for static files)
+		if strings.HasPrefix(path, "/api/") {
+			logger.LogDetailedAPIRequest(requestLog)
+		}
+
+		// Process request
+		c.Next()
+
+		// Calculate request duration
+		duration := time.Since(start)
+
+		// Build full path with query params
+		if raw != "" {
+			path = path + "?" + raw
+		}
+
+		// Capture response headers
+		responseHeaders := make(map[string]string)
+		for name, values := range c.Writer.Header() {
+			if len(values) > 0 {
+				responseHeaders[name] = values[0]
+			}
+		}
+
+		// Build response log
+		responseLog := logger.APIResponseLog{
+			StatusCode:   c.Writer.Status(),
+			Headers:      responseHeaders,
+			ResponseBody: responseBody.String(),
+			ResponseSize: responseBody.Len(),
+			Duration:     duration.Milliseconds(),
+			CacheHit:     c.Writer.Header().Get("X-Cache") == "HIT",
+		}
+
+		// Log detailed response for API endpoints
+		if strings.HasPrefix(requestLog.Path, "/api/") {
+			logger.LogDetailedAPIResponse(requestLog.Method, requestLog.Path, responseLog)
+			logger.LogAPIComplete(requestLog, responseLog)
+		} else {
+			// Log basic request for static files
+			logger.LogAPIRequest(
+				c.Request.Method,
+				path,
+				c.ClientIP(),
+				c.Writer.Status(),
+				duration,
+			)
+		}
+	}
 }

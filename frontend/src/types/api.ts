@@ -27,7 +27,6 @@ export interface ConversationTurn {
   response: string;
   timestamp: Date;
   duration_ms: number;
-  cost_usd: number;
   usage: {
     input_tokens?: number;
     output_tokens?: number;
@@ -42,6 +41,21 @@ export interface Session {
   conversationHistory: ConversationTurn[];
   createdAt: Date;
   lastActivity: Date;
-  totalCost: number;
   totalTurns: number;
+  allowDangerous: boolean;
+}
+
+// Directory listing types
+export interface DirectoryEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  modified: string;
+}
+
+export interface DirectoryListResponse {
+  baseDirectory: string;
+  currentPath: string;
+  directories: DirectoryEntry[];
+  error?: string;
 }

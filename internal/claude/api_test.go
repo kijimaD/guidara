@@ -150,7 +150,6 @@ func TestQueryResponse(t *testing.T) {
 		NumTurns:      2,
 		Result:        "テストレスポンス",
 		SessionID:     "test-session-123",
-		TotalCostUsd:  0.005,
 		Usage:         map[string]interface{}{"input_tokens": 10, "output_tokens": 20},
 		UUID:          "response-uuid-456",
 	}
@@ -163,7 +162,6 @@ func TestQueryResponse(t *testing.T) {
 	assert.Equal(t, 2, response.NumTurns)
 	assert.Equal(t, "テストレスポンス", response.Result)
 	assert.Equal(t, "test-session-123", response.SessionID)
-	assert.Equal(t, 0.005, response.TotalCostUsd)
 	assert.NotNil(t, response.Usage)
 	assert.Equal(t, "response-uuid-456", response.UUID)
 }
@@ -251,10 +249,14 @@ func TestExecuteWithTimeout(t *testing.T) {
 	timeout := 1 * time.Millisecond // 非常に短いタイムアウト
 
 	// タイムアウトまたはコマンド実行エラーが発生することを期待
-	_, err := executor.ExecuteWithTimeout(req, timeout)
+	resp, err := executor.ExecuteWithTimeout(req, timeout)
 
-	// エラーが発生することを確認（タイムアウトまたはコマンド未発見）
-	assert.Error(t, err)
+	// 応答が取得できることを確認（エラーレスポンスとして）
+	assert.NoError(t, err)
+	assert.NotNil(t, resp)
+	// エラーレスポンスが返されることを確認
+	assert.True(t, resp.IsError, "Expected error response for nonexistent command")
+	assert.Contains(t, resp.Error, "failed to execute Claude Code")
 }
 
 // TestBuildCommandArgs tests command argument building logic
@@ -270,7 +272,7 @@ func TestBuildCommandArgs(t *testing.T) {
 				Prompt:       "テスト",
 				OutputFormat: "json",
 			},
-			expected: []string{"--print", "--output-format", "json", "--dangerously-skip-permissions", "テスト"},
+			expected: []string{"--print", "--output-format", "json", "テスト\n\n結果は標準出力してください"},
 		},
 		{
 			name: "セッション継続",
@@ -279,7 +281,7 @@ func TestBuildCommandArgs(t *testing.T) {
 				SessionID:    "test-session-123",
 				OutputFormat: "json",
 			},
-			expected: []string{"--print", "--output-format", "json", "--resume", "test-session-123", "--dangerously-skip-permissions", "継続"},
+			expected: []string{"--print", "--output-format", "json", "--resume", "test-session-123", "継続\n\n結果は標準出力してください"},
 		},
 		{
 			name: "一般的な継続",
@@ -288,7 +290,7 @@ func TestBuildCommandArgs(t *testing.T) {
 				Continue:     true,
 				OutputFormat: "json",
 			},
-			expected: []string{"--print", "--output-format", "json", "--continue", "--dangerously-skip-permissions", "継続"},
+			expected: []string{"--print", "--output-format", "json", "--continue", "継続\n\n結果は標準出力してください"},
 		},
 		{
 			name: "モデル指定",
@@ -297,7 +299,16 @@ func TestBuildCommandArgs(t *testing.T) {
 				Model:        "claude-sonnet-4",
 				OutputFormat: "json",
 			},
-			expected: []string{"--print", "--output-format", "json", "--model", "claude-sonnet-4", "--dangerously-skip-permissions", "テスト"},
+			expected: []string{"--print", "--output-format", "json", "--model", "claude-sonnet-4", "テスト\n\n結果は標準出力してください"},
+		},
+		{
+			name: "危険フラグ指定",
+			request: QueryRequest{
+				Prompt:       "危険な操作テスト",
+				Dangerous:    true,
+				OutputFormat: "json",
+			},
+			expected: []string{"--print", "--output-format", "json", "--dangerous", "危険な操作テスト\n\n結果は標準出力してください"},
 		},
 	}
 
@@ -318,8 +329,12 @@ func TestBuildCommandArgs(t *testing.T) {
 				args = append(args, "--model", tc.request.Model)
 			}
 
-			args = append(args, "--dangerously-skip-permissions")
-			args = append(args, tc.request.Prompt)
+			if tc.request.Dangerous {
+				args = append(args, "--dangerous")
+			}
+
+			enhancedPrompt := enhancePromptForOutput(tc.request.Prompt)
+			args = append(args, enhancedPrompt)
 
 			assert.Equal(t, tc.expected, args)
 		})
@@ -428,18 +443,16 @@ func TestUsageTracking(t *testing.T) {
 	}
 
 	response := QueryResponse{
-		Type:         "result",
-		IsError:      false,
-		Usage:        usage,
-		TotalCostUsd: 0.01,
-		DurationMs:   2500,
+		Type:       "result",
+		IsError:    false,
+		Usage:      usage,
+		DurationMs: 2500,
 	}
 
 	assert.Equal(t, 100, response.Usage["input_tokens"])
 	assert.Equal(t, 150, response.Usage["output_tokens"])
 	assert.Equal(t, 50, response.Usage["cache_read"])
 	assert.Equal(t, 25, response.Usage["cache_write"])
-	assert.Equal(t, 0.01, response.TotalCostUsd)
 	assert.Equal(t, 2500, response.DurationMs)
 }
 
@@ -465,5 +478,82 @@ func BenchmarkQueryRequestCreation(b *testing.B) {
 			OutputFormat: "json",
 		}
 		_ = req
+	}
+}
+
+// TestEnhancePromptForOutput tests prompt enhancement functionality
+func TestEnhancePromptForOutput(t *testing.T) {
+	testCases := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "基本的なプロンプト",
+			input:    "こんにちは",
+			expected: "こんにちは\n\n結果は標準出力してください",
+		},
+		{
+			name:     "既に表示を含む（日本語）",
+			input:    "ファイルの内容を表示してください",
+			expected: "ファイルの内容を表示してください",
+		},
+		{
+			name:     "既に出力を含む（日本語）",
+			input:    "結果を出力して",
+			expected: "結果を出力して",
+		},
+		{
+			name:     "既にshowを含む（英語）",
+			input:    "Show me the file content",
+			expected: "Show me the file content",
+		},
+		{
+			name:     "既にprintを含む（英語）",
+			input:    "print the results",
+			expected: "print the results",
+		},
+		{
+			name:     "既にdisplayを含む（英語）",
+			input:    "display the information",
+			expected: "display the information",
+		},
+		{
+			name:     "大文字小文字を無視（SHOW）",
+			input:    "SHOW me something",
+			expected: "SHOW me something",
+		},
+		{
+			name:     "大文字小文字を無視（Display）",
+			input:    "Display the output",
+			expected: "Display the output",
+		},
+		{
+			name:     "空文字列",
+			input:    "",
+			expected: "\n\n結果は標準出力してください",
+		},
+		{
+			name:     "複数行のプロンプト",
+			input:    "第一行\n第二行",
+			expected: "第一行\n第二行\n\n結果は標準出力してください",
+		},
+		{
+			name:     "混在した言語（表示なし）",
+			input:    "Hello こんにちは",
+			expected: "Hello こんにちは\n\n結果は標準出力してください",
+		},
+		{
+			name:     "混在した言語（表示あり）",
+			input:    "Hello 表示 world",
+			expected: "Hello 表示 world",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			result := enhancePromptForOutput(tc.input)
+			assert.Equal(t, tc.expected, result)
+		})
 	}
 }

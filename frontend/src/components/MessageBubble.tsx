@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneLight, oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -14,11 +14,10 @@ import {
   IconButton,
   Code,
 } from '@chakra-ui/react';
-import { FiCopy, FiChevronDown, FiChevronRight, FiClock, FiDollarSign, FiHash } from 'react-icons/fi';
+import { FiCopy, FiChevronDown, FiChevronRight, FiClock, FiHash } from 'react-icons/fi';
 
 interface MessageMetadata {
   duration_ms?: number;
-  cost_usd?: number;
   usage?: {
     input_tokens?: number;
     output_tokens?: number;
@@ -33,7 +32,7 @@ interface MessageBubbleProps {
   metadata?: MessageMetadata;
 }
 
-const MessageBubble: React.FC<MessageBubbleProps> = ({
+const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({
   type,
   content,
   timestamp,
@@ -41,10 +40,12 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   metadata,
 }) => {
   const [isDark] = useState(false); // TODO: Get from theme context
+  
+  // Message display details are logged by backend
 
-  const formatTime = (date: Date | string): string => {
+  const formattedTime = useMemo(() => {
     try {
-      const dateObj = date instanceof Date ? date : new Date(date);
+      const dateObj = timestamp instanceof Date ? timestamp : new Date(timestamp);
       if (isNaN(dateObj.getTime())) {
         return new Date().toLocaleTimeString('en-US', {
           hour: '2-digit',
@@ -64,23 +65,18 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
         second: '2-digit',
       });
     }
-  };
+  }, [timestamp]);
 
-  const formatDuration = (ms: number): string => {
+  const formatDuration = useCallback((ms: number): string => {
     if (ms < 1000) return `${ms}ms`;
     return `${(ms / 1000).toFixed(1)}s`;
-  };
+  }, []);
 
-  const formatCost = (usd: number): string => {
-    if (usd === 0) return '$0.00';
-    if (usd < 0.01) return `$${usd.toFixed(4)}`;
-    return `$${usd.toFixed(3)}`;
-  };
 
-  const CodeBlock = ({ language, children }: { language?: string; children: string }) => {
+  const CodeBlock = React.memo(({ language, children }: { language?: string; children: string }) => {
     const [copied, setCopied] = useState(false);
 
-    const handleCopy = async () => {
+    const handleCopy = useCallback(async () => {
       try {
         await navigator.clipboard.writeText(children);
         setCopied(true);
@@ -88,7 +84,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
       } catch (err) {
         console.error('Failed to copy:', err);
       }
-    };
+    }, [children]);
 
     return (
       <Box border="1px" borderColor="gray.200" borderRadius="md" overflow="hidden" my={2}>
@@ -126,13 +122,49 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
         </Box>
       </Box>
     );
-  };
+  });
 
   const { isOpen: showMetadata, onToggle: toggleMetadata } = useDisclosure();
   
   const userBg = 'blue.500';
   const assistantBg = 'white';
   const errorBg = 'red.50';
+
+  // Memoize ReactMarkdown components to prevent re-creation on every render
+  const markdownComponents = useMemo(() => ({
+    code({ inline, className, children, ...props }: any) {
+      const match = /language-(\w+)/.exec(className || '');
+      const language = match ? match[1] : undefined;
+      
+      if (inline) {
+        return (
+          <Code 
+            px={1} 
+            py={0.5} 
+            bg="gray.100" 
+            color="gray.800" 
+            fontSize="sm" 
+            {...props}
+          >
+            {children}
+          </Code>
+        );
+      }
+      
+      return (
+        <CodeBlock language={language}>
+          {String(children).replace(/\n$/, '')}
+        </CodeBlock>
+      );
+    },
+    p: (props: any) => <Text mb={2} lineHeight="1.6">{props.children}</Text>,
+    h1: (props: any) => <Text fontSize="xl" fontWeight="bold" mb={2}>{props.children}</Text>,
+    h2: (props: any) => <Text fontSize="lg" fontWeight="bold" mb={2}>{props.children}</Text>,
+    h3: (props: any) => <Text fontSize="md" fontWeight="bold" mb={1}>{props.children}</Text>,
+    ul: (props: any) => <Box as="ul" pl={4} mb={2}>{props.children}</Box>,
+    ol: (props: any) => <Box as="ol" pl={4} mb={2}>{props.children}</Box>,
+    li: (props: any) => <Text as="li" mb={1}>{props.children}</Text>,
+  } as any), [CodeBlock]);
   
   return (
     <Flex
@@ -155,49 +187,14 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
             {type === 'user' ? 'You' : 'Claude'}
           </Text>
           <Text fontSize="xs" opacity={0.6}>
-            {formatTime(timestamp)}
+            {formattedTime}
           </Text>
         </Flex>
         
         {/* Message Content */}
         <Box>
           {type === 'assistant' && !isError ? (
-            <ReactMarkdown
-              components={{
-                code({ inline, className, children, ...props }: any) {
-                  const match = /language-(\w+)/.exec(className || '');
-                  const language = match ? match[1] : undefined;
-                  
-                  if (inline) {
-                    return (
-                      <Code 
-                        px={1} 
-                        py={0.5} 
-                        bg="gray.100" 
-                        color="gray.800" 
-                        fontSize="sm" 
-                        {...props}
-                      >
-                        {children}
-                      </Code>
-                    );
-                  }
-                  
-                  return (
-                    <CodeBlock language={language}>
-                      {String(children).replace(/\n$/, '')}
-                    </CodeBlock>
-                  );
-                },
-                p: ({ children }) => <Text mb={2} lineHeight="1.6">{children}</Text>,
-                h1: ({ children }) => <Text fontSize="xl" fontWeight="bold" mb={2}>{children}</Text>,
-                h2: ({ children }) => <Text fontSize="lg" fontWeight="bold" mb={2}>{children}</Text>,
-                h3: ({ children }) => <Text fontSize="md" fontWeight="bold" mb={1}>{children}</Text>,
-                ul: ({ children }) => <Box as="ul" pl={4} mb={2}>{children}</Box>,
-                ol: ({ children }) => <Box as="ol" pl={4} mb={2}>{children}</Box>,
-                li: ({ children }) => <Text as="li" mb={1}>{children}</Text>,
-              }}
-            >
+            <ReactMarkdown components={markdownComponents}>
               {content}
             </ReactMarkdown>
           ) : (
@@ -242,17 +239,6 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                   </HStack>
                 )}
                 
-                {metadata.cost_usd !== undefined && (
-                  <HStack justify="space-between">
-                    <HStack>
-                      <FiDollarSign />
-                      <Text>Cost:</Text>
-                    </HStack>
-                    <Text fontFamily="mono">
-                      {formatCost(metadata.cost_usd)}
-                    </Text>
-                  </HStack>
-                )}
                 
                 {metadata.usage && (
                   <HStack justify="space-between">
@@ -272,6 +258,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
       </Box>
     </Flex>
   );
-};
+});
+
+MessageBubble.displayName = 'MessageBubble';
 
 export default MessageBubble;

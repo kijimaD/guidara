@@ -19,10 +19,12 @@ import {
   FormControl,
   FormLabel,
   HStack,
+  Spinner,
 } from '@chakra-ui/react';
 import { FiPlus, FiTrash2, FiFolder, FiSettings } from 'react-icons/fi';
 import { useSession } from '../contexts/SessionContext';
 import { getSessionDisplayTitle } from '../utils/sessionUtils';
+import DirectorySelector from './DirectorySelector';
 
 interface SessionSidebarProps {
   currentSessionId?: string;
@@ -43,15 +45,11 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
   onProjectNameChange,
   onWorkingDirChange,
 }) => {
-  const { sessions, deleteSession } = useSession();
+  const { sessions, deleteSession, isSessionLoading } = useSession();
   const { isOpen: isSettingsOpen, onOpen: onSettingsOpen, onClose: onSettingsClose } = useDisclosure();
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [showDirectorySelector, setShowDirectorySelector] = useState(false);
 
-  const formatCost = (usd: number): string => {
-    if (usd === 0) return '$0.00';
-    if (usd < 0.01) return `$${usd.toFixed(4)}`;
-    return `$${usd.toFixed(3)}`;
-  };
 
   const formatDate = (date: Date): string => {
     return date.toLocaleDateString('en-US', {
@@ -164,7 +162,6 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                       
                       <HStack justify="space-between" fontSize="xs" color="gray.500">
                         <Text>{session.totalTurns} turns</Text>
-                        <Text>{formatCost(session.totalCost)}</Text>
                       </HStack>
                       
                       <Text fontSize="xs" color="gray.400">
@@ -187,16 +184,21 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                     />
                   </Flex>
                   
-                  {currentSessionId === session.id && (
+                  {/* Status badge - only show when processing */}
+                  {isSessionLoading(session.id) && (
                     <Badge
                       position="absolute"
                       top="2px"
                       right="2px"
                       size="xs"
-                      colorScheme="blue"
+                      colorScheme="orange"
                       variant="solid"
+                      display="flex"
+                      alignItems="center"
+                      gap={1}
                     >
-                      Active
+                      <Spinner size="xs" />
+                      Processing...
                     </Badge>
                   )}
                 </Box>
@@ -226,14 +228,36 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
               
               <FormControl>
                 <FormLabel fontSize="sm">Working Directory</FormLabel>
-                <Input
-                  value={workingDir}
-                  onChange={(e) => onWorkingDirChange(e.target.value)}
-                  placeholder="/path/to/project"
-                  size="sm"
-                  fontFamily="mono"
-                />
+                <HStack>
+                  <Input
+                    value={workingDir}
+                    onChange={(e) => onWorkingDirChange(e.target.value)}
+                    placeholder="/path/to/project"
+                    size="sm"
+                    fontFamily="mono"
+                    flex="1"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={() => setShowDirectorySelector(!showDirectorySelector)}
+                    variant="outline"
+                  >
+                    Browse
+                  </Button>
+                </HStack>
               </FormControl>
+              
+              {showDirectorySelector && (
+                <Box border="1px" borderColor="gray.200" rounded="md" p={3} maxH="300px" overflowY="auto">
+                  <DirectorySelector
+                    selectedPath={workingDir}
+                    onPathChange={(path) => {
+                      onWorkingDirChange(path);
+                      setShowDirectorySelector(false);
+                    }}
+                  />
+                </Box>
+              )}
               
               <Box bg="blue.50" p={3} rounded="md" border="1px" borderColor="blue.200">
                 <Text fontSize="sm" color="blue.800" mb={2}>
@@ -242,7 +266,7 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 <VStack align="start" spacing={1} fontSize="xs" color="blue.700">
                   <Text>• Project name is used as default session title</Text>
                   <Text>• Working directory determines where commands run</Text>
-                  <Text>• Use absolute paths for working directory</Text>
+                  <Text>• Use "Browse" to select from available directories</Text>
                 </VStack>
               </Box>
             </VStack>

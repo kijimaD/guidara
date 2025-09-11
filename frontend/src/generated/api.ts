@@ -49,10 +49,45 @@ export interface ApiError {
     'details'?: { [key: string]: any; };
 }
 /**
- * @type ClaudeQuery400Response
+ * 
  * @export
+ * @interface AsyncJobResponse
  */
-export type ClaudeQuery400Response = ApiError | ClaudeQueryResponse;
+export interface AsyncJobResponse {
+    /**
+     * Unique job identifier
+     * @type {string}
+     * @memberof AsyncJobResponse
+     */
+    'jobId': string;
+    /**
+     * Current job status
+     * @type {string}
+     * @memberof AsyncJobResponse
+     */
+    'status': AsyncJobResponseStatusEnum;
+    /**
+     * Job creation timestamp
+     * @type {string}
+     * @memberof AsyncJobResponse
+     */
+    'createdAt': string;
+    /**
+     * Session ID if applicable
+     * @type {string}
+     * @memberof AsyncJobResponse
+     */
+    'sessionId'?: string;
+}
+
+export const AsyncJobResponseStatusEnum = {
+    Pending: 'pending',
+    Running: 'running',
+    Completed: 'completed',
+    Failed: 'failed'
+} as const;
+
+export type AsyncJobResponseStatusEnum = typeof AsyncJobResponseStatusEnum[keyof typeof AsyncJobResponseStatusEnum];
 
 /**
  * 
@@ -161,12 +196,6 @@ export interface ClaudeQueryResponse {
      */
     'session_id': string;
     /**
-     * Total cost in USD
-     * @type {number}
-     * @memberof ClaudeQueryResponse
-     */
-    'total_cost_usd': number;
-    /**
      * 
      * @type {ClaudeQueryResponseUsage}
      * @memberof ClaudeQueryResponse
@@ -248,6 +277,55 @@ export interface ClaudeQueryResponseUsage {
 /**
  * 
  * @export
+ * @interface ConversationTurn
+ */
+export interface ConversationTurn {
+    /**
+     * Unique turn identifier
+     * @type {string}
+     * @memberof ConversationTurn
+     */
+    'id': string;
+    /**
+     * User prompt
+     * @type {string}
+     * @memberof ConversationTurn
+     */
+    'prompt': string;
+    /**
+     * Assistant response
+     * @type {string}
+     * @memberof ConversationTurn
+     */
+    'response': string;
+    /**
+     * Turn timestamp
+     * @type {string}
+     * @memberof ConversationTurn
+     */
+    'timestamp': string;
+    /**
+     * Turn duration in milliseconds
+     * @type {number}
+     * @memberof ConversationTurn
+     */
+    'duration_ms': number;
+    /**
+     * Token usage information
+     * @type {{ [key: string]: any; }}
+     * @memberof ConversationTurn
+     */
+    'usage': { [key: string]: any; };
+    /**
+     * Error message if turn failed
+     * @type {string}
+     * @memberof ConversationTurn
+     */
+    'error'?: string;
+}
+/**
+ * 
+ * @export
  * @interface CreateSessionRequest
  */
 export interface CreateSessionRequest {
@@ -293,6 +371,201 @@ export type HealthResponseStatusEnum = typeof HealthResponseStatusEnum[keyof typ
 /**
  * 
  * @export
+ * @interface JobStatusResponse
+ */
+export interface JobStatusResponse {
+    /**
+     * Unique job identifier
+     * @type {string}
+     * @memberof JobStatusResponse
+     */
+    'jobId': string;
+    /**
+     * Current job status
+     * @type {string}
+     * @memberof JobStatusResponse
+     */
+    'status': JobStatusResponseStatusEnum;
+    /**
+     * Job creation timestamp
+     * @type {string}
+     * @memberof JobStatusResponse
+     */
+    'createdAt': string;
+    /**
+     * Job start timestamp
+     * @type {string}
+     * @memberof JobStatusResponse
+     */
+    'startedAt'?: string;
+    /**
+     * Job completion timestamp (if completed)
+     * @type {string}
+     * @memberof JobStatusResponse
+     */
+    'completedAt'?: string;
+    /**
+     * Session ID if applicable
+     * @type {string}
+     * @memberof JobStatusResponse
+     */
+    'sessionId'?: string;
+    /**
+     * 
+     * @type {JobStatusResponseProgress}
+     * @memberof JobStatusResponse
+     */
+    'progress'?: JobStatusResponseProgress;
+    /**
+     * Error message if status is failed
+     * @type {string}
+     * @memberof JobStatusResponse
+     */
+    'error'?: string;
+}
+
+export const JobStatusResponseStatusEnum = {
+    Pending: 'pending',
+    Running: 'running',
+    Completed: 'completed',
+    Failed: 'failed'
+} as const;
+
+export type JobStatusResponseStatusEnum = typeof JobStatusResponseStatusEnum[keyof typeof JobStatusResponseStatusEnum];
+
+/**
+ * Progress information
+ * @export
+ * @interface JobStatusResponseProgress
+ */
+export interface JobStatusResponseProgress {
+    /**
+     * Current progress message
+     * @type {string}
+     * @memberof JobStatusResponseProgress
+     */
+    'message'?: string;
+    /**
+     * Completion percentage (if available)
+     * @type {number}
+     * @memberof JobStatusResponseProgress
+     */
+    'percentage'?: number;
+}
+/**
+ * 
+ * @export
+ * @interface SessionDetailResponse
+ */
+export interface SessionDetailResponse {
+    /**
+     * Unique session identifier (UUID v4)
+     * @type {string}
+     * @memberof SessionDetailResponse
+     */
+    'id': string;
+    /**
+     * Session title/project name
+     * @type {string}
+     * @memberof SessionDetailResponse
+     */
+    'title'?: string;
+    /**
+     * Working directory path
+     * @type {string}
+     * @memberof SessionDetailResponse
+     */
+    'workingDir': string;
+    /**
+     * Session creation timestamp
+     * @type {string}
+     * @memberof SessionDetailResponse
+     */
+    'createdAt': string;
+    /**
+     * Last activity timestamp
+     * @type {string}
+     * @memberof SessionDetailResponse
+     */
+    'lastActivity': string;
+    /**
+     * Total number of conversation turns
+     * @type {number}
+     * @memberof SessionDetailResponse
+     */
+    'totalTurns': number;
+    /**
+     * Complete conversation history
+     * @type {Array<ConversationTurn>}
+     * @memberof SessionDetailResponse
+     */
+    'conversationHistory': Array<ConversationTurn>;
+}
+/**
+ * 
+ * @export
+ * @interface SessionListResponse
+ */
+export interface SessionListResponse {
+    /**
+     * List of session metadata
+     * @type {Array<SessionMetadata>}
+     * @memberof SessionListResponse
+     */
+    'sessions': Array<SessionMetadata>;
+}
+/**
+ * 
+ * @export
+ * @interface SessionMetadata
+ */
+export interface SessionMetadata {
+    /**
+     * Unique session identifier (UUID v4)
+     * @type {string}
+     * @memberof SessionMetadata
+     */
+    'id': string;
+    /**
+     * Session title/project name
+     * @type {string}
+     * @memberof SessionMetadata
+     */
+    'title'?: string;
+    /**
+     * Working directory path
+     * @type {string}
+     * @memberof SessionMetadata
+     */
+    'workingDir': string;
+    /**
+     * Session creation timestamp
+     * @type {string}
+     * @memberof SessionMetadata
+     */
+    'createdAt': string;
+    /**
+     * Last activity timestamp
+     * @type {string}
+     * @memberof SessionMetadata
+     */
+    'lastActivity': string;
+    /**
+     * Total number of conversation turns
+     * @type {number}
+     * @memberof SessionMetadata
+     */
+    'totalTurns': number;
+    /**
+     * Session file size in bytes
+     * @type {number}
+     * @memberof SessionMetadata
+     */
+    'fileSize': number;
+}
+/**
+ * 
+ * @export
  * @interface SessionResponse
  */
 export interface SessionResponse {
@@ -327,17 +600,30 @@ export interface SessionResponse {
      */
     'lastActivity'?: string;
     /**
-     * Total cost in USD
-     * @type {number}
-     * @memberof SessionResponse
-     */
-    'totalCost': number;
-    /**
      * Total number of conversation turns
      * @type {number}
      * @memberof SessionResponse
      */
     'totalTurns': number;
+    /**
+     * Allow dangerous operations flag
+     * @type {boolean}
+     * @memberof SessionResponse
+     */
+    'allowDangerous'?: boolean;
+}
+/**
+ * 
+ * @export
+ * @interface UpdateSessionAllowDangerousRequest
+ */
+export interface UpdateSessionAllowDangerousRequest {
+    /**
+     * Allow dangerous operations flag
+     * @type {boolean}
+     * @memberof UpdateSessionAllowDangerousRequest
+     */
+    'allowDangerous': boolean;
 }
 /**
  * 
@@ -360,15 +646,83 @@ export interface UpdateSessionTitleRequest {
 export const ClaudeApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * Execute a Claude Code query with optional session continuation
-         * @summary Send query to Claude Code
+         * Get the result of a completed Claude Code query
+         * @summary Get async job result
+         * @param {string} jobId Job ID returned from async query
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        claudeJobResult: async (jobId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'jobId' is not null or undefined
+            assertParamExists('claudeJobResult', 'jobId', jobId)
+            const localVarPath = `/api/claude/result/{jobId}`
+                .replace(`{${"jobId"}}`, encodeURIComponent(String(jobId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Check the status of an async Claude Code query
+         * @summary Get async job status
+         * @param {string} jobId Job ID returned from async query
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        claudeJobStatus: async (jobId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'jobId' is not null or undefined
+            assertParamExists('claudeJobStatus', 'jobId', jobId)
+            const localVarPath = `/api/claude/status/{jobId}`
+                .replace(`{${"jobId"}}`, encodeURIComponent(String(jobId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Start a Claude Code query asynchronously and return job ID for polling
+         * @summary Start async Claude Code query
          * @param {ClaudeQueryRequest} claudeQueryRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        claudeQuery: async (claudeQueryRequest: ClaudeQueryRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        claudeQueryAsync: async (claudeQueryRequest: ClaudeQueryRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'claudeQueryRequest' is not null or undefined
-            assertParamExists('claudeQuery', 'claudeQueryRequest', claudeQueryRequest)
+            assertParamExists('claudeQueryAsync', 'claudeQueryRequest', claudeQueryRequest)
             const localVarPath = `/api/claude/query`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -406,16 +760,42 @@ export const ClaudeApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = ClaudeApiAxiosParamCreator(configuration)
     return {
         /**
-         * Execute a Claude Code query with optional session continuation
-         * @summary Send query to Claude Code
+         * Get the result of a completed Claude Code query
+         * @summary Get async job result
+         * @param {string} jobId Job ID returned from async query
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async claudeJobResult(jobId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClaudeQueryResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.claudeJobResult(jobId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['ClaudeApi.claudeJobResult']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Check the status of an async Claude Code query
+         * @summary Get async job status
+         * @param {string} jobId Job ID returned from async query
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async claudeJobStatus(jobId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<JobStatusResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.claudeJobStatus(jobId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['ClaudeApi.claudeJobStatus']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Start a Claude Code query asynchronously and return job ID for polling
+         * @summary Start async Claude Code query
          * @param {ClaudeQueryRequest} claudeQueryRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async claudeQuery(claudeQueryRequest: ClaudeQueryRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ClaudeQueryResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.claudeQuery(claudeQueryRequest, options);
+        async claudeQueryAsync(claudeQueryRequest: ClaudeQueryRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AsyncJobResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.claudeQueryAsync(claudeQueryRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['ClaudeApi.claudeQuery']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['ClaudeApi.claudeQueryAsync']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -429,14 +809,34 @@ export const ClaudeApiFactory = function (configuration?: Configuration, basePat
     const localVarFp = ClaudeApiFp(configuration)
     return {
         /**
-         * Execute a Claude Code query with optional session continuation
-         * @summary Send query to Claude Code
+         * Get the result of a completed Claude Code query
+         * @summary Get async job result
+         * @param {string} jobId Job ID returned from async query
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        claudeJobResult(jobId: string, options?: RawAxiosRequestConfig): AxiosPromise<ClaudeQueryResponse> {
+            return localVarFp.claudeJobResult(jobId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Check the status of an async Claude Code query
+         * @summary Get async job status
+         * @param {string} jobId Job ID returned from async query
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        claudeJobStatus(jobId: string, options?: RawAxiosRequestConfig): AxiosPromise<JobStatusResponse> {
+            return localVarFp.claudeJobStatus(jobId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Start a Claude Code query asynchronously and return job ID for polling
+         * @summary Start async Claude Code query
          * @param {ClaudeQueryRequest} claudeQueryRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        claudeQuery(claudeQueryRequest: ClaudeQueryRequest, options?: RawAxiosRequestConfig): AxiosPromise<ClaudeQueryResponse> {
-            return localVarFp.claudeQuery(claudeQueryRequest, options).then((request) => request(axios, basePath));
+        claudeQueryAsync(claudeQueryRequest: ClaudeQueryRequest, options?: RawAxiosRequestConfig): AxiosPromise<AsyncJobResponse> {
+            return localVarFp.claudeQueryAsync(claudeQueryRequest, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -449,15 +849,39 @@ export const ClaudeApiFactory = function (configuration?: Configuration, basePat
  */
 export class ClaudeApi extends BaseAPI {
     /**
-     * Execute a Claude Code query with optional session continuation
-     * @summary Send query to Claude Code
+     * Get the result of a completed Claude Code query
+     * @summary Get async job result
+     * @param {string} jobId Job ID returned from async query
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof ClaudeApi
+     */
+    public claudeJobResult(jobId: string, options?: RawAxiosRequestConfig) {
+        return ClaudeApiFp(this.configuration).claudeJobResult(jobId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Check the status of an async Claude Code query
+     * @summary Get async job status
+     * @param {string} jobId Job ID returned from async query
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof ClaudeApi
+     */
+    public claudeJobStatus(jobId: string, options?: RawAxiosRequestConfig) {
+        return ClaudeApiFp(this.configuration).claudeJobStatus(jobId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Start a Claude Code query asynchronously and return job ID for polling
+     * @summary Start async Claude Code query
      * @param {ClaudeQueryRequest} claudeQueryRequest 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      * @memberof ClaudeApi
      */
-    public claudeQuery(claudeQueryRequest: ClaudeQueryRequest, options?: RawAxiosRequestConfig) {
-        return ClaudeApiFp(this.configuration).claudeQuery(claudeQueryRequest, options).then((request) => request(this.axios, this.basePath));
+    public claudeQueryAsync(claudeQueryRequest: ClaudeQueryRequest, options?: RawAxiosRequestConfig) {
+        return ClaudeApiFp(this.configuration).claudeQueryAsync(claudeQueryRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
 
@@ -607,6 +1031,144 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
+         * Delete a session and all its conversation history
+         * @summary Delete a session
+         * @param {string} sessionId Session ID
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteSession: async (sessionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('deleteSession', 'sessionId', sessionId)
+            const localVarPath = `/api/sessions/{sessionId}`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Get detailed session information including conversation history
+         * @summary Get a specific session
+         * @param {string} sessionId Session ID
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSession: async (sessionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('getSession', 'sessionId', sessionId)
+            const localVarPath = `/api/sessions/{sessionId}`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Get a list of all sessions with metadata (excluding conversation history)
+         * @summary List all sessions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listSessions: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/sessions`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Update the dangerous operations permission flag for a specific session
+         * @summary Update session allow dangerous flag
+         * @param {string} sessionId Session ID
+         * @param {UpdateSessionAllowDangerousRequest} updateSessionAllowDangerousRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateSessionAllowDangerous: async (sessionId: string, updateSessionAllowDangerousRequest: UpdateSessionAllowDangerousRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('updateSessionAllowDangerous', 'sessionId', sessionId)
+            // verify required parameter 'updateSessionAllowDangerousRequest' is not null or undefined
+            assertParamExists('updateSessionAllowDangerous', 'updateSessionAllowDangerousRequest', updateSessionAllowDangerousRequest)
+            const localVarPath = `/api/sessions/{sessionId}/allow-dangerous`
+                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(updateSessionAllowDangerousRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Update the title of an existing session
          * @summary Update session title
          * @param {string} sessionId Session ID
@@ -670,6 +1232,58 @@ export const SessionsApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * Delete a session and all its conversation history
+         * @summary Delete a session
+         * @param {string} sessionId Session ID
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async deleteSession(sessionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteSession(sessionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.deleteSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Get detailed session information including conversation history
+         * @summary Get a specific session
+         * @param {string} sessionId Session ID
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getSession(sessionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionDetailResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getSession(sessionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.getSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Get a list of all sessions with metadata (excluding conversation history)
+         * @summary List all sessions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listSessions(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionListResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listSessions(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.listSessions']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Update the dangerous operations permission flag for a specific session
+         * @summary Update session allow dangerous flag
+         * @param {string} sessionId Session ID
+         * @param {UpdateSessionAllowDangerousRequest} updateSessionAllowDangerousRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateSessionAllowDangerous(sessionId: string, updateSessionAllowDangerousRequest: UpdateSessionAllowDangerousRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateSessionAllowDangerous(sessionId, updateSessionAllowDangerousRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionsApi.updateSessionAllowDangerous']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Update the title of an existing session
          * @summary Update session title
          * @param {string} sessionId Session ID
@@ -704,6 +1318,46 @@ export const SessionsApiFactory = function (configuration?: Configuration, baseP
             return localVarFp.createSession(createSessionRequest, options).then((request) => request(axios, basePath));
         },
         /**
+         * Delete a session and all its conversation history
+         * @summary Delete a session
+         * @param {string} sessionId Session ID
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        deleteSession(sessionId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteSession(sessionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Get detailed session information including conversation history
+         * @summary Get a specific session
+         * @param {string} sessionId Session ID
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getSession(sessionId: string, options?: RawAxiosRequestConfig): AxiosPromise<SessionDetailResponse> {
+            return localVarFp.getSession(sessionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Get a list of all sessions with metadata (excluding conversation history)
+         * @summary List all sessions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listSessions(options?: RawAxiosRequestConfig): AxiosPromise<SessionListResponse> {
+            return localVarFp.listSessions(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Update the dangerous operations permission flag for a specific session
+         * @summary Update session allow dangerous flag
+         * @param {string} sessionId Session ID
+         * @param {UpdateSessionAllowDangerousRequest} updateSessionAllowDangerousRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateSessionAllowDangerous(sessionId: string, updateSessionAllowDangerousRequest: UpdateSessionAllowDangerousRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
+            return localVarFp.updateSessionAllowDangerous(sessionId, updateSessionAllowDangerousRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Update the title of an existing session
          * @summary Update session title
          * @param {string} sessionId Session ID
@@ -734,6 +1388,54 @@ export class SessionsApi extends BaseAPI {
      */
     public createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig) {
         return SessionsApiFp(this.configuration).createSession(createSessionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Delete a session and all its conversation history
+     * @summary Delete a session
+     * @param {string} sessionId Session ID
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof SessionsApi
+     */
+    public deleteSession(sessionId: string, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).deleteSession(sessionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Get detailed session information including conversation history
+     * @summary Get a specific session
+     * @param {string} sessionId Session ID
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof SessionsApi
+     */
+    public getSession(sessionId: string, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).getSession(sessionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Get a list of all sessions with metadata (excluding conversation history)
+     * @summary List all sessions
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof SessionsApi
+     */
+    public listSessions(options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).listSessions(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Update the dangerous operations permission flag for a specific session
+     * @summary Update session allow dangerous flag
+     * @param {string} sessionId Session ID
+     * @param {UpdateSessionAllowDangerousRequest} updateSessionAllowDangerousRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof SessionsApi
+     */
+    public updateSessionAllowDangerous(sessionId: string, updateSessionAllowDangerousRequest: UpdateSessionAllowDangerousRequest, options?: RawAxiosRequestConfig) {
+        return SessionsApiFp(this.configuration).updateSessionAllowDangerous(sessionId, updateSessionAllowDangerousRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

@@ -32,15 +32,13 @@ const mockSession: Session = {
   conversationHistory: [],
   createdAt: new Date('2023-01-01T00:00:00Z'),
   lastActivity: new Date('2023-01-01T01:00:00Z'),
-  totalCost: 0.05,
-  totalTurns: 3
+  totalTurns: 3,
+  allowDangerous: false
 };
 
 const defaultProps = {
   session: mockSession,
-  projectName: 'Test Project',
   workingDir: '/home/user/project',
-  onProjectNameChange: vi.fn(),
   onWorkingDirChange: vi.fn(),
   onTitleChange: vi.fn()
 };
@@ -58,18 +56,12 @@ describe('SessionInfo Title Editing', () => {
     vi.clearAllMocks();
   });
 
-  test('displays current session title', () => {
+  test('displays current session title in editable input', () => {
     renderWithChakra(<SessionInfo {...defaultProps} />);
     
-    expect(screen.getByText('Test Session')).toBeInTheDocument();
-  });
-
-  test('shows input field with current title as default value', () => {
-    renderWithChakra(<SessionInfo {...defaultProps} />);
-    
-    const input = screen.getByPlaceholderText('New title') as HTMLInputElement;
+    const input = screen.getByDisplayValue('Test Session') as HTMLInputElement;
     expect(input).toBeInTheDocument();
-    expect(input.defaultValue).toBe('Test Session');
+    expect(input.value).toBe('Test Session');
   });
 
   test('calls onTitleChange when input value changes', async () => {
@@ -78,7 +70,7 @@ describe('SessionInfo Title Editing', () => {
       <SessionInfo {...defaultProps} onTitleChange={mockOnTitleChange} />
     );
     
-    const input = screen.getByPlaceholderText('New title');
+    const input = screen.getByPlaceholderText('Enter session title');
     
     // Type new title
     fireEvent.change(input, { target: { value: 'New Session Title' } });
@@ -94,7 +86,7 @@ describe('SessionInfo Title Editing', () => {
       <SessionInfo {...defaultProps} onTitleChange={mockOnTitleChange} />
     );
     
-    const input = screen.getByPlaceholderText('New title');
+    const input = screen.getByPlaceholderText('Enter session title');
     
     // Clear input completely
     fireEvent.change(input, { target: { value: '' } });
@@ -108,7 +100,7 @@ describe('SessionInfo Title Editing', () => {
       <SessionInfo {...defaultProps} onTitleChange={mockOnTitleChange} />
     );
     
-    const input = screen.getByPlaceholderText('New title');
+    const input = screen.getByPlaceholderText('Enter session title');
     
     // Enter only whitespace
     fireEvent.change(input, { target: { value: '   ' } });
@@ -124,31 +116,29 @@ describe('SessionInfo Title Editing', () => {
     
     // Should show "No Active Session" instead of title editing UI
     expect(screen.getByText('No Active Session')).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText('New title')).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Enter session title')).not.toBeInTheDocument();
   });
 
   test('does not call onTitleChange when onTitleChange prop is undefined', () => {
-    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    
+    // This test just ensures the component doesn't crash when onTitleChange is undefined
     renderWithChakra(
       <SessionInfo {...defaultProps} onTitleChange={undefined} />
     );
     
-    const input = screen.getByPlaceholderText('New title');
+    const input = screen.getByPlaceholderText('Enter session title');
     
+    // This should not crash the component
     fireEvent.change(input, { target: { value: 'Some Title' } });
     
-    // Should log but not crash
-    expect(consoleSpy).toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    // Just ensure the input works without errors
+    expect(input).toBeInTheDocument();
   });
 
   test('displays session metadata correctly', () => {
     renderWithChakra(<SessionInfo {...defaultProps} />);
     
-    expect(screen.getByText('3')).toBeInTheDocument(); // totalTurns
-    expect(screen.getByText('$0.050')).toBeInTheDocument(); // totalCost
-    expect(screen.getByText('/home/user/project')).toBeInTheDocument(); // workingDir
+    expect(screen.getByText('3t')).toBeInTheDocument(); // totalTurns with 't' suffix
+    expect(screen.getByText('project')).toBeInTheDocument(); // workingDir directory name
   });
 
   test('displays default title when session title is empty', () => {
@@ -169,17 +159,17 @@ describe('SessionInfo Title Editing', () => {
   test('Settings button toggles settings panel', () => {
     renderWithChakra(<SessionInfo {...defaultProps} />);
     
-    const settingsButton = screen.getByText('Settings');
+    const settingsButton = screen.getByRole('button');
     
     // Settings panel should not be visible initially
-    expect(screen.queryByText('Session Title')).not.toBeInTheDocument();
+    expect(screen.queryByText('Directory')).not.toBeInTheDocument();
     
     // Click to show settings
     fireEvent.click(settingsButton);
-    expect(screen.getByText('Session Title')).toBeInTheDocument();
+    expect(screen.getByText('Directory')).toBeInTheDocument();
     
     // Click again to hide settings
     fireEvent.click(settingsButton);
-    expect(screen.queryByText('Session Title')).not.toBeInTheDocument();
+    expect(screen.queryByText('Directory')).not.toBeInTheDocument();
   });
 });

@@ -16,6 +16,7 @@ import (
 
 // APIExecutorInterface defines the interface for Claude API execution
 type APIExecutorInterface interface {
+	Execute(ctx context.Context, req QueryRequest) (*QueryResponse, error)
 	ExecuteWithTimeout(req QueryRequest, timeout time.Duration) (*QueryResponse, error)
 	ValidateSessionID(sessionID string) bool
 }
@@ -43,6 +44,7 @@ type QueryRequest struct {
 	Continue     bool   `json:"continue,omitempty"`
 	Model        string `json:"model,omitempty"`
 	OutputFormat string `json:"outputFormat,omitempty"` // "text", "json", "stream-json"
+	Dangerous    bool   `json:"dangerous,omitempty"`    // Enable dangerous operations
 }
 
 // QueryResponse represents Claude Code API response
@@ -55,7 +57,6 @@ type QueryResponse struct {
 	NumTurns          int                      `json:"num_turns"`
 	Result            string                   `json:"result"`
 	SessionID         string                   `json:"session_id"`
-	TotalCostUsd      float64                  `json:"total_cost_usd"`
 	Usage             map[string]interface{}   `json:"usage"`
 	PermissionDenials []map[string]interface{} `json:"permission_denials"`
 	UUID              string                   `json:"uuid"`
@@ -96,10 +97,9 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 	args := []string{"--print", "--output-format", "json"}
 
 	// Add session management
-	if req.SessionID != "" {
-		// Use --resume for existing sessions
-		args = append(args, "--resume", req.SessionID)
-	} else if req.Continue {
+	// Note: For now, we don't use --resume with our internal session IDs
+	// because Claude Code has its own session management
+	if req.Continue {
 		// Use --continue for general continuation
 		args = append(args, "--continue")
 	}
@@ -109,11 +109,16 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 		args = append(args, "--model", req.Model)
 	}
 
-	// Add bypass permissions for non-interactive mode
-	args = append(args, "--dangerously-skip-permissions")
+	// Add dangerous flag if requested
+	if req.Dangerous {
+		args = append(args, "--dangerous")
+	}
 
-	// Add the prompt
-	args = append(args, req.Prompt)
+	// Enhance prompt to ensure output is displayed
+	enhancedPrompt := enhancePromptForOutput(req.Prompt)
+
+	// Add the enhanced prompt
+	args = append(args, enhancedPrompt)
 
 	// Create command
 	cmd := exec.CommandContext(ctx, cmdPath, args...)
@@ -133,16 +138,20 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 		"COLORTERM=truecolor",
 	)
 
-	// Log the command being executed for debugging
-	fmt.Printf("Executing command: %s %v in directory: %s\n", cmdPath, args, cmd.Dir)
+	// Log the command being executed (structured log will be added by jobs manager)
 
-	// Execute command and capture output
-	output, err := cmd.Output()
+	// Execute command and capture both stdout and stderr
+	output, err := cmd.CombinedOutput()
+
+	// Raw output will be logged by jobs manager with conversation details
+
 	if err != nil {
-		// Try to get stderr for more context
+		// Handle different types of execution errors
 		if exitError, ok := err.(*exec.ExitError); ok {
-			stderr := string(exitError.Stderr)
-			// Check if it's the "already in use" error and provide better feedback
+			exitCode := exitError.ExitCode()
+			stderr := string(output) // CombinedOutput includes both stdout and stderr
+
+			// Check for specific error patterns
 			if strings.Contains(stderr, "Session ID") && strings.Contains(stderr, "already in use") {
 				return &QueryResponse{
 					Type:    "error",
@@ -151,19 +160,39 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 					Error:   "Session is already in use by another process. Please wait or start a new session.",
 				}, nil
 			}
+
+			// Handle process killed by system (OOM, timeout, etc.)
+			if strings.Contains(err.Error(), "killed") || exitCode == -1 {
+				return &QueryResponse{
+					Type:    "error",
+					Subtype: "process_killed",
+					IsError: true,
+					Error:   fmt.Sprintf("Claude Code process was terminated (exit code: %d). This may be due to memory limits or system constraints. Output: %s", exitCode, stderr),
+				}, nil
+			}
+
+			// General execution error
 			return &QueryResponse{
 				Type:    "error",
 				Subtype: "execution_error",
 				IsError: true,
-				Error:   fmt.Sprintf("command failed: %v, stderr: %s", err, stderr),
+				Error:   fmt.Sprintf("command failed (exit code: %d): %v, output: %s", exitCode, err, stderr),
 			}, nil
 		}
-		return nil, fmt.Errorf("failed to execute Claude Code: %w", err)
+
+		// Context timeout or other error
+		return &QueryResponse{
+			Type:    "error",
+			Subtype: "system_error",
+			IsError: true,
+			Error:   fmt.Sprintf("failed to execute Claude Code: %v", err),
+		}, nil
 	}
 
 	// Parse JSON response
 	var response QueryResponse
 	if err := json.Unmarshal(output, &response); err != nil {
+		// JSON parsing failed, will be logged by jobs manager
 		// If JSON parsing fails, return raw output
 		return &QueryResponse{
 			Type:    "result",
@@ -173,6 +202,7 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 		}, nil
 	}
 
+	// Response details will be logged by jobs manager
 	return &response, nil
 }
 
@@ -211,4 +241,18 @@ func (e *APIExecutor) ValidateSessionID(sessionID string) bool {
 	}
 
 	return true
+}
+
+// enhancePromptForOutput adds a suffix to ensure Claude Code displays output
+func enhancePromptForOutput(prompt string) string {
+	// Skip enhancement if the prompt already contains display instructions
+	lowerPrompt := strings.ToLower(prompt)
+	if strings.Contains(lowerPrompt, "表示") || strings.Contains(lowerPrompt, "出力") ||
+		strings.Contains(lowerPrompt, "show") || strings.Contains(lowerPrompt, "print") ||
+		strings.Contains(lowerPrompt, "display") {
+		return prompt
+	}
+
+	// Simply add newline and display instruction at the end
+	return prompt + "\n\n結果は標準出力してください"
 }

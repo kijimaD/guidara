@@ -6,18 +6,18 @@ import {
   VStack,
   Button,
   Center,
+  useDisclosure,
 } from '@chakra-ui/react';
 import { FiMessageSquare, FiPlus } from 'react-icons/fi';
 import SessionSidebar from './SessionSidebar';
 import ChatInterface from './ChatInterface';
+import NewSessionDialog from './NewSessionDialog';
 import { useSession } from '../contexts/SessionContext';
-import { getDefaultTitleFromPath } from '../utils/sessionUtils';
 
 const MainLayout: React.FC = () => {
-  const { sessions, createSession } = useSession();
+  const { sessions, createSession, getSession, updateSession } = useSession();
   const [currentSessionId, setCurrentSessionId] = useState<string | undefined>();
-  const [workingDir, setWorkingDir] = useState('/tmp');
-  const [projectName, setProjectName] = useState('');
+  const { isOpen: isNewSessionOpen, onOpen: onNewSessionOpen, onClose: onNewSessionClose } = useDisclosure();
 
   // Auto-select the most recent session on first load
   useEffect(() => {
@@ -34,11 +34,16 @@ const MainLayout: React.FC = () => {
   };
 
   const handleNewSession = () => {
-    // Create a new session immediately
-    const defaultTitle = projectName || getDefaultTitleFromPath(workingDir);
-    const newSession = createSession(defaultTitle, workingDir);
+    onNewSessionOpen();
+  };
+
+  const handleCreateSession = async (projectName: string, workingDir: string) => {
+    const newSession = await createSession(projectName, workingDir);
     setCurrentSessionId(newSession.id);
   };
+
+  // Get current session
+  const currentSession = currentSessionId ? getSession(currentSessionId) : undefined;
 
   const handleSessionChange = (sessionId: string | undefined) => {
     setCurrentSessionId(sessionId);
@@ -96,10 +101,18 @@ const MainLayout: React.FC = () => {
         currentSessionId={currentSessionId}
         onSessionSelect={handleSessionSelect}
         onNewSession={handleNewSession}
-        workingDir={workingDir}
-        projectName={projectName}
-        onProjectNameChange={setProjectName}
-        onWorkingDirChange={setWorkingDir}
+        workingDir={currentSession?.workingDir || '/tmp'}
+        projectName={currentSession?.title || ''}
+        onProjectNameChange={(name) => {
+          if (currentSession) {
+            updateSession(currentSession.id, { title: name });
+          }
+        }}
+        onWorkingDirChange={(dir) => {
+          if (currentSession) {
+            updateSession(currentSession.id, { workingDir: dir });
+          }
+        }}
       />
 
       {/* Main Content Area */}
@@ -113,6 +126,13 @@ const MainLayout: React.FC = () => {
           <EmptyState />
         )}
       </Box>
+
+      {/* New Session Dialog */}
+      <NewSessionDialog
+        isOpen={isNewSessionOpen}
+        onClose={onNewSessionClose}
+        onCreate={handleCreateSession}
+      />
     </Flex>
   );
 };

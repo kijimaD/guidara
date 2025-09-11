@@ -28,7 +28,7 @@ const SessionManager: React.FC<SessionManagerProps> = ({
 }) => {
   const { sessions, deleteSession } = useSession();
   const [filter, setFilter] = useState('');
-  const [sortBy, setSortBy] = useState<'lastActivity' | 'createdAt' | 'totalCost'>('lastActivity');
+  const [sortBy, setSortBy] = useState<'lastActivity' | 'createdAt'>('lastActivity');
 
   const formatDate = (date: Date): string => {
     return date.toLocaleDateString('en-US', {
@@ -40,11 +40,6 @@ const SessionManager: React.FC<SessionManagerProps> = ({
     });
   };
 
-  const formatCost = (usd: number): string => {
-    if (usd === 0) return '$0.00';
-    if (usd < 0.01) return `$${usd.toFixed(4)}`;
-    return `$${usd.toFixed(3)}`;
-  };
 
   const filteredAndSortedSessions = sessions
     .filter(session => {
@@ -63,15 +58,12 @@ const SessionManager: React.FC<SessionManagerProps> = ({
           return new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime();
         case 'createdAt':
           return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        case 'totalCost':
-          return b.totalCost - a.totalCost;
         default:
           return 0;
       }
     });
 
   const totalSessions = sessions.length;
-  const totalCost = sessions.reduce((sum, session) => sum + session.totalCost, 0);
   const totalTurns = sessions.reduce((sum, session) => sum + session.totalTurns, 0);
 
   const handleDeleteSession = (sessionId: string, event: React.MouseEvent) => {
@@ -100,7 +92,7 @@ const SessionManager: React.FC<SessionManagerProps> = ({
                 </VStack>
                 <VStack>
                   <Text fontSize="sm" color="gray.600">Total Cost</Text>
-                  <Text fontSize="xl" fontWeight="bold">{formatCost(totalCost)}</Text>
+                  <Text fontSize="xl" fontWeight="bold">-</Text>
                 </VStack>
               </HStack>
             </VStack>
@@ -119,7 +111,6 @@ const SessionManager: React.FC<SessionManagerProps> = ({
             <Select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)}>
               <option value="lastActivity">Last Activity</option>
               <option value="createdAt">Created</option>
-              <option value="totalCost">Cost</option>
             </Select>
           </Box>
         </HStack>
@@ -198,7 +189,7 @@ const SessionManager: React.FC<SessionManagerProps> = ({
                         <Text>{session.totalTurns} turns</Text>
                         <HStack>
                           <FiDollarSign />
-                          <Text fontWeight="medium">{formatCost(session.totalCost)}</Text>
+                          <Text fontWeight="medium">-</Text>
                         </HStack>
                       </VStack>
                     </HStack>

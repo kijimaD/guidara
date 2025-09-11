@@ -1,7 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useRef } from 'react';
 import {
   Box,
-  Textarea,
   Button,
   HStack,
   Text,
@@ -18,7 +17,7 @@ interface InputBoxProps {
   placeholder?: string;
 }
 
-const InputBox: React.FC<InputBoxProps> = ({
+const InputBox: React.FC<InputBoxProps> = React.memo(({
   value,
   onChange,
   onSend,
@@ -26,76 +25,85 @@ const InputBox: React.FC<InputBoxProps> = ({
   placeholder = 'Type your message...',
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [isComposing, setIsComposing] = useState(false);
+  
+  // Minimal state - only track composition
+  const composingRef = useRef(false);
 
-  // Auto-resize textarea
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (textarea) {
-      textarea.style.height = 'auto';
-      textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
-    }
-  }, [value]);
+  // Hyper-optimized handlers - no dependencies, direct calls
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    onChange(e.target.value);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (value.trim() && !disabled && !isComposing) {
+    if (value.trim() && !disabled && !composingRef.current) {
       onSend(value);
       onChange('');
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey && !isComposing) {
+    if (e.key === 'Enter' && !e.shiftKey && !composingRef.current) {
       e.preventDefault();
       handleSubmit(e);
     }
   };
 
   const handleCompositionStart = () => {
-    setIsComposing(true);
+    composingRef.current = true;
   };
 
   const handleCompositionEnd = () => {
-    setIsComposing(false);
+    composingRef.current = false;
   };
+
+  // Inline calculation - fastest possible
+  const isButtonDisabled = !value.trim() || disabled || composingRef.current;
 
   return (
     <Box as="form" onSubmit={handleSubmit} w="full">
       <HStack gap={3} align="flex-end">
-        <Textarea
+        <textarea
           ref={textareaRef}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onCompositionStart={handleCompositionStart}
           onCompositionEnd={handleCompositionEnd}
           placeholder={placeholder}
           disabled={disabled}
-          resize="none"
-          minH="44px"
-          maxH="200px"
-          rows={1}
-          bg="white"
-          border="1px"
-          borderColor="gray.300"
-          _focus={{
-            borderColor: 'blue.500',
-            boxShadow: '0 0 0 1px var(--chakra-colors-blue-500)',
+          rows={4}
+          style={{
+            width: '100%',
+            height: '120px',
+            resize: 'none',
+            padding: '12px',
+            fontSize: '16px',
+            lineHeight: '1.5',
+            border: '1px solid #d1d5db',
+            borderRadius: '8px',
+            backgroundColor: 'white',
+            outline: 'none',
+            fontFamily: 'inherit',
+            flex: 1,
+            transition: 'border-color 0.15s ease-in-out',
           }}
-          _disabled={{
-            opacity: 0.6,
-            cursor: 'not-allowed'
+          onFocus={(e) => {
+            e.target.style.borderColor = '#3b82f6';
+            e.target.style.boxShadow = '0 0 0 1px #3b82f6';
           }}
-          flex="1"
+          onBlur={(e) => {
+            e.target.style.borderColor = '#d1d5db';
+            e.target.style.boxShadow = 'none';
+          }}
         />
         <Button
           type="submit"
-          disabled={!value.trim() || disabled || isComposing}
+          disabled={isButtonDisabled}
           colorScheme="blue"
-          size="md"
-          minW="44px"
-          h="44px"
+          size="lg"
+          minW="60px"
+          h="60px"
         >
           {disabled ? (
             <Spinner size="sm" />
@@ -109,6 +117,6 @@ const InputBox: React.FC<InputBoxProps> = ({
       </Text>
     </Box>
   );
-};
+});
 
 export default InputBox;

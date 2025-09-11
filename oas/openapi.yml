@@ -64,12 +64,97 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+    get:
+      summary: List all sessions
+      description: Get a list of all sessions with metadata (excluding conversation history)
+      operationId: listSessions
+      tags:
+        - Sessions
+      responses:
+        '200':
+          description: Sessions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionListResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/sessions/{sessionId}:
+    get:
+      summary: Get a specific session
+      description: Get detailed session information including conversation history
+      operationId: getSession
+      tags:
+        - Sessions
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          description: Session ID
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '200':
+          description: Session retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetailResponse'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      summary: Delete a session
+      description: Delete a session and all its conversation history
+      operationId: deleteSession
+      tags:
+        - Sessions
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          description: Session ID
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '204':
+          description: Session deleted successfully
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 
   /api/claude/query:
     post:
-      summary: Send query to Claude Code
-      description: Execute a Claude Code query with optional session continuation
-      operationId: claudeQuery
+      summary: Start async Claude Code query
+      description: Start a Claude Code query asynchronously and return job ID for polling
+      operationId: claudeQueryAsync
       tags:
         - Claude
       requestBody:
@@ -79,20 +164,92 @@ paths:
             schema:
               $ref: '#/components/schemas/ClaudeQueryRequest'
       responses:
+        '202':
+          description: Query started successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncJobResponse'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/claude/status/{jobId}:
+    get:
+      summary: Get async job status
+      description: Check the status of an async Claude Code query
+      operationId: claudeJobStatus
+      tags:
+        - Claude
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+          description: Job ID returned from async query
+      responses:
         '200':
-          description: Query executed successfully
+          description: Job status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatusResponse'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/claude/result/{jobId}:
+    get:
+      summary: Get async job result
+      description: Get the result of a completed Claude Code query
+      operationId: claudeJobResult
+      tags:
+        - Claude
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+          description: Job ID returned from async query
+      responses:
+        '200':
+          description: Job result retrieved successfully
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClaudeQueryResponse'
-        '400':
-          description: Bad request or Claude execution error
+        '404':
+          description: Job not found
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ClaudeQueryResponse'
-                  - $ref: '#/components/schemas/ApiError'
+                $ref: '#/components/schemas/ApiError'
+        '410':
+          description: Job result no longer available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '500':
           description: Internal server error
           content:
@@ -125,6 +282,54 @@ paths:
       responses:
         '200':
           description: Session title updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /api/sessions/{sessionId}/allow-dangerous:
+    patch:
+      summary: Update session allow dangerous flag
+      description: Update the dangerous operations permission flag for a specific session
+      operationId: updateSessionAllowDangerous
+      tags:
+        - Sessions
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          description: Session ID
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSessionAllowDangerousRequest'
+      responses:
+        '200':
+          description: Session allow dangerous flag updated successfully
           content:
             application/json:
               schema:
@@ -192,7 +397,6 @@ components:
         - num_turns
         - result
         - session_id
-        - total_cost_usd
         - usage
         - uuid
       properties:
@@ -227,11 +431,6 @@ components:
           type: string
           description: Session ID for conversation continuation
           example: "550e8400-e29b-41d4-a716-446655440000"
-        total_cost_usd:
-          type: number
-          format: double
-          description: Total cost in USD
-          example: 0.001
         usage:
           type: object
           description: Token usage information
@@ -324,7 +523,6 @@ components:
         - id
         - createdAt
         - workingDir
-        - totalCost
         - totalTurns
       properties:
         id:
@@ -350,14 +548,151 @@ components:
           format: date-time
           description: Last activity timestamp
           example: "2023-12-01T10:00:00Z"
-        totalCost:
-          type: number
-          description: Total cost in USD
-          example: 0.0
         totalTurns:
           type: integer
           description: Total number of conversation turns
           example: 0
+        allowDangerous:
+          type: boolean
+          description: Allow dangerous operations flag
+          default: false
+          example: false
+
+    SessionListResponse:
+      type: object
+      required:
+        - sessions
+      properties:
+        sessions:
+          type: array
+          description: List of session metadata
+          items:
+            $ref: '#/components/schemas/SessionMetadata'
+
+    SessionMetadata:
+      type: object
+      required:
+        - id
+        - createdAt
+        - lastActivity
+        - workingDir
+        - totalTurns
+        - fileSize
+      properties:
+        id:
+          type: string
+          description: Unique session identifier (UUID v4)
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        title:
+          type: string
+          description: Session title/project name
+          example: "MyProject"
+        workingDir:
+          type: string
+          description: Working directory path
+          example: "/home/user/project"
+        createdAt:
+          type: string
+          format: date-time
+          description: Session creation timestamp
+          example: "2023-12-01T10:00:00Z"
+        lastActivity:
+          type: string
+          format: date-time
+          description: Last activity timestamp
+          example: "2023-12-01T10:05:00Z"
+        totalTurns:
+          type: integer
+          description: Total number of conversation turns
+          example: 5
+        fileSize:
+          type: integer
+          description: Session file size in bytes
+          example: 1024
+
+    SessionDetailResponse:
+      type: object
+      required:
+        - id
+        - createdAt
+        - lastActivity
+        - workingDir
+        - totalTurns
+        - conversationHistory
+      properties:
+        id:
+          type: string
+          description: Unique session identifier (UUID v4)
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        title:
+          type: string
+          description: Session title/project name
+          example: "MyProject"
+        workingDir:
+          type: string
+          description: Working directory path
+          example: "/home/user/project"
+        createdAt:
+          type: string
+          format: date-time
+          description: Session creation timestamp
+          example: "2023-12-01T10:00:00Z"
+        lastActivity:
+          type: string
+          format: date-time
+          description: Last activity timestamp
+          example: "2023-12-01T10:05:00Z"
+        totalTurns:
+          type: integer
+          description: Total number of conversation turns
+          example: 5
+        conversationHistory:
+          type: array
+          description: Complete conversation history
+          items:
+            $ref: '#/components/schemas/ConversationTurn'
+
+    ConversationTurn:
+      type: object
+      required:
+        - id
+        - prompt
+        - response
+        - timestamp
+        - duration_ms
+        - usage
+      properties:
+        id:
+          type: string
+          description: Unique turn identifier
+          example: "turn-1"
+        prompt:
+          type: string
+          description: User prompt
+          example: "Create a hello.go file"
+        response:
+          type: string
+          description: Assistant response
+          example: "I'll create a hello.go file for you."
+        timestamp:
+          type: string
+          format: date-time
+          description: Turn timestamp
+          example: "2023-12-01T10:00:00Z"
+        duration_ms:
+          type: integer
+          description: Turn duration in milliseconds
+          example: 1500
+        usage:
+          type: object
+          description: Token usage information
+          additionalProperties: true
+        error:
+          type: string
+          description: Error message if turn failed
+          example: "Command failed"
 
     UpdateSessionTitleRequest:
       type: object
@@ -370,6 +705,96 @@ components:
           minLength: 1
           maxLength: 255
           example: "My Project Session"
+
+    UpdateSessionAllowDangerousRequest:
+      type: object
+      required:
+        - allowDangerous
+      properties:
+        allowDangerous:
+          type: boolean
+          description: Allow dangerous operations flag
+          example: true
+
+    AsyncJobResponse:
+      type: object
+      required:
+        - jobId
+        - status
+        - createdAt
+      properties:
+        jobId:
+          type: string
+          description: Unique job identifier
+          example: "job-550e8400-e29b-41d4-a716-446655440000"
+        status:
+          type: string
+          enum: ["pending", "running", "completed", "failed"]
+          description: Current job status
+          example: "pending"
+        createdAt:
+          type: string
+          format: date-time
+          description: Job creation timestamp
+          example: "2023-12-01T10:00:00Z"
+        sessionId:
+          type: string
+          description: Session ID if applicable
+          example: "550e8400-e29b-41d4-a716-446655440000"
+
+    JobStatusResponse:
+      type: object
+      required:
+        - jobId
+        - status
+        - createdAt
+      properties:
+        jobId:
+          type: string
+          description: Unique job identifier
+          example: "job-550e8400-e29b-41d4-a716-446655440000"
+        status:
+          type: string
+          enum: ["pending", "running", "completed", "failed"]
+          description: Current job status
+          example: "running"
+        createdAt:
+          type: string
+          format: date-time
+          description: Job creation timestamp
+          example: "2023-12-01T10:00:00Z"
+        startedAt:
+          type: string
+          format: date-time
+          description: Job start timestamp
+          example: "2023-12-01T10:00:01Z"
+        completedAt:
+          type: string
+          format: date-time
+          description: Job completion timestamp (if completed)
+          example: "2023-12-01T10:01:30Z"
+        sessionId:
+          type: string
+          description: Session ID if applicable
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        progress:
+          type: object
+          description: Progress information
+          properties:
+            message:
+              type: string
+              description: Current progress message
+              example: "Executing Claude Code query..."
+            percentage:
+              type: integer
+              minimum: 0
+              maximum: 100
+              description: Completion percentage (if available)
+              example: 45
+        error:
+          type: string
+          description: Error message if status is failed
+          example: "Command failed: permission denied"
 
   examples:
     SimpleQuery:
@@ -403,7 +828,6 @@ components:
         num_turns: 1
         result: "4"
         session_id: "550e8400-e29b-41d4-a716-446655440000"
-        total_cost_usd: 0.001
         usage:
           input_tokens: 10
           output_tokens: 25
@@ -420,7 +844,6 @@ components:
         num_turns: 1
         result: ""
         session_id: "550e8400-e29b-41d4-a716-446655440000"
-        total_cost_usd: 0.0
         usage: {}
         permission_denials: []
         uuid: "error-uuid-789"

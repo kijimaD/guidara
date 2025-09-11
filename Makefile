@@ -45,9 +45,6 @@ frontend-install: ## フロントエンドの依存関係をインストール
 .PHONY: frontend-build
 frontend-build: ## フロントエンドを本番用にビルド
 	cd frontend && npm run build
-	@echo "フロントエンドビルド出力をサーバーのdistディレクトリにコピー..."
-	rm -rf internal/server/dist
-	cp -r frontend/dist internal/server/dist
 
 .PHONY: frontend-dev
 frontend-dev: ## フロントエンド開発サーバを起動（ポート3000）

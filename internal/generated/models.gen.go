@@ -9,6 +9,14 @@ import (
 	"time"
 )
 
+// Defines values for AsyncJobResponseStatus.
+const (
+	AsyncJobResponseStatusCompleted AsyncJobResponseStatus = "completed"
+	AsyncJobResponseStatusFailed    AsyncJobResponseStatus = "failed"
+	AsyncJobResponseStatusPending   AsyncJobResponseStatus = "pending"
+	AsyncJobResponseStatusRunning   AsyncJobResponseStatus = "running"
+)
+
 // Defines values for ClaudeQueryRequestOutputFormat.
 const (
 	Json       ClaudeQueryRequestOutputFormat = "json"
@@ -19,6 +27,14 @@ const (
 // Defines values for HealthResponseStatus.
 const (
 	Ok HealthResponseStatus = "ok"
+)
+
+// Defines values for JobStatusResponseStatus.
+const (
+	JobStatusResponseStatusCompleted JobStatusResponseStatus = "completed"
+	JobStatusResponseStatusFailed    JobStatusResponseStatus = "failed"
+	JobStatusResponseStatusPending   JobStatusResponseStatus = "pending"
+	JobStatusResponseStatusRunning   JobStatusResponseStatus = "running"
 )
 
 // ApiError defines model for ApiError.
@@ -32,6 +48,24 @@ type ApiError struct {
 	// Message Human-readable error message
 	Message string `json:"message"`
 }
+
+// AsyncJobResponse defines model for AsyncJobResponse.
+type AsyncJobResponse struct {
+	// CreatedAt Job creation timestamp
+	CreatedAt time.Time `json:"createdAt"`
+
+	// JobId Unique job identifier
+	JobId string `json:"jobId"`
+
+	// SessionId Session ID if applicable
+	SessionId *string `json:"sessionId,omitempty"`
+
+	// Status Current job status
+	Status AsyncJobResponseStatus `json:"status"`
+}
+
+// AsyncJobResponseStatus Current job status
+type AsyncJobResponseStatus string
 
 // ClaudeQueryRequest defines model for ClaudeQueryRequest.
 type ClaudeQueryRequest struct {
@@ -86,9 +120,6 @@ type ClaudeQueryResponse struct {
 	// Subtype Response subtype
 	Subtype string `json:"subtype"`
 
-	// TotalCostUsd Total cost in USD
-	TotalCostUsd float64 `json:"total_cost_usd"`
-
 	// Type Response type
 	Type string `json:"type"`
 
@@ -115,6 +146,30 @@ type ClaudeQueryResponse_Usage struct {
 	AdditionalProperties map[string]interface{} `json:"-"`
 }
 
+// ConversationTurn defines model for ConversationTurn.
+type ConversationTurn struct {
+	// DurationMs Turn duration in milliseconds
+	DurationMs int `json:"duration_ms"`
+
+	// Error Error message if turn failed
+	Error *string `json:"error,omitempty"`
+
+	// Id Unique turn identifier
+	Id string `json:"id"`
+
+	// Prompt User prompt
+	Prompt string `json:"prompt"`
+
+	// Response Assistant response
+	Response string `json:"response"`
+
+	// Timestamp Turn timestamp
+	Timestamp time.Time `json:"timestamp"`
+
+	// Usage Token usage information
+	Usage map[string]interface{} `json:"usage"`
+}
+
 // CreateSessionRequest defines model for CreateSessionRequest.
 type CreateSessionRequest struct {
 	// ProjectName Optional project name for the session
@@ -136,8 +191,101 @@ type HealthResponse struct {
 // HealthResponseStatus Health status
 type HealthResponseStatus string
 
+// JobStatusResponse defines model for JobStatusResponse.
+type JobStatusResponse struct {
+	// CompletedAt Job completion timestamp (if completed)
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+
+	// CreatedAt Job creation timestamp
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Error Error message if status is failed
+	Error *string `json:"error,omitempty"`
+
+	// JobId Unique job identifier
+	JobId string `json:"jobId"`
+
+	// Progress Progress information
+	Progress *struct {
+		// Message Current progress message
+		Message *string `json:"message,omitempty"`
+
+		// Percentage Completion percentage (if available)
+		Percentage *int `json:"percentage,omitempty"`
+	} `json:"progress,omitempty"`
+
+	// SessionId Session ID if applicable
+	SessionId *string `json:"sessionId,omitempty"`
+
+	// StartedAt Job start timestamp
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// Status Current job status
+	Status JobStatusResponseStatus `json:"status"`
+}
+
+// JobStatusResponseStatus Current job status
+type JobStatusResponseStatus string
+
+// SessionDetailResponse defines model for SessionDetailResponse.
+type SessionDetailResponse struct {
+	// ConversationHistory Complete conversation history
+	ConversationHistory []ConversationTurn `json:"conversationHistory"`
+
+	// CreatedAt Session creation timestamp
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id Unique session identifier (UUID v4)
+	Id string `json:"id"`
+
+	// LastActivity Last activity timestamp
+	LastActivity time.Time `json:"lastActivity"`
+
+	// Title Session title/project name
+	Title *string `json:"title,omitempty"`
+
+	// TotalTurns Total number of conversation turns
+	TotalTurns int `json:"totalTurns"`
+
+	// WorkingDir Working directory path
+	WorkingDir string `json:"workingDir"`
+}
+
+// SessionListResponse defines model for SessionListResponse.
+type SessionListResponse struct {
+	// Sessions List of session metadata
+	Sessions []SessionMetadata `json:"sessions"`
+}
+
+// SessionMetadata defines model for SessionMetadata.
+type SessionMetadata struct {
+	// CreatedAt Session creation timestamp
+	CreatedAt time.Time `json:"createdAt"`
+
+	// FileSize Session file size in bytes
+	FileSize int `json:"fileSize"`
+
+	// Id Unique session identifier (UUID v4)
+	Id string `json:"id"`
+
+	// LastActivity Last activity timestamp
+	LastActivity time.Time `json:"lastActivity"`
+
+	// Title Session title/project name
+	Title *string `json:"title,omitempty"`
+
+	// TotalTurns Total number of conversation turns
+	TotalTurns int `json:"totalTurns"`
+
+	// WorkingDir Working directory path
+	WorkingDir string `json:"workingDir"`
+}
+
 // SessionResponse defines model for SessionResponse.
 type SessionResponse struct {
+	// AllowDangerous Allow dangerous operations flag
+	AllowDangerous *bool `json:"allowDangerous,omitempty"`
+
 	// CreatedAt Session creation timestamp
 	CreatedAt time.Time `json:"createdAt"`
 
@@ -150,14 +298,17 @@ type SessionResponse struct {
 	// ProjectName Project name
 	ProjectName *string `json:"projectName,omitempty"`
 
-	// TotalCost Total cost in USD
-	TotalCost float32 `json:"totalCost"`
-
 	// TotalTurns Total number of conversation turns
 	TotalTurns int `json:"totalTurns"`
 
 	// WorkingDir Working directory path
 	WorkingDir string `json:"workingDir"`
+}
+
+// UpdateSessionAllowDangerousRequest defines model for UpdateSessionAllowDangerousRequest.
+type UpdateSessionAllowDangerousRequest struct {
+	// AllowDangerous Allow dangerous operations flag
+	AllowDangerous bool `json:"allowDangerous"`
 }
 
 // UpdateSessionTitleRequest defines model for UpdateSessionTitleRequest.
@@ -166,11 +317,14 @@ type UpdateSessionTitleRequest struct {
 	Title string `json:"title"`
 }
 
-// ClaudeQueryJSONRequestBody defines body for ClaudeQuery for application/json ContentType.
-type ClaudeQueryJSONRequestBody = ClaudeQueryRequest
+// ClaudeQueryAsyncJSONRequestBody defines body for ClaudeQueryAsync for application/json ContentType.
+type ClaudeQueryAsyncJSONRequestBody = ClaudeQueryRequest
 
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = CreateSessionRequest
+
+// UpdateSessionAllowDangerousJSONRequestBody defines body for UpdateSessionAllowDangerous for application/json ContentType.
+type UpdateSessionAllowDangerousJSONRequestBody = UpdateSessionAllowDangerousRequest
 
 // UpdateSessionTitleJSONRequestBody defines body for UpdateSessionTitle for application/json ContentType.
 type UpdateSessionTitleJSONRequestBody = UpdateSessionTitleRequest

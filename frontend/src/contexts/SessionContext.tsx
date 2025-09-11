@@ -1,18 +1,23 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import type { Session, ConversationTurn } from '../types/api';
+import { useApi } from './ApiContext';
+import type { SessionResponse, CreateSessionRequest, UpdateSessionTitleRequest, UpdateSessionAllowDangerousRequest } from '../generated';
 
 interface SessionContextType {
   sessions: Session[];
   currentSession: Session | undefined;
-  createSession: (title?: string, workingDir?: string) => Session;
+  loadingSessions: Set<string>;
+  createSession: (title?: string, workingDir?: string) => Promise<Session>;
   getSession: (sessionId: string) => Session | undefined;
   updateSession: (sessionId: string, updates: Partial<Session>) => void;
-  updateSessionTitle: (sessionId: string, title: string) => void;
-  deleteSession: (sessionId: string) => void;
+  updateSessionTitle: (sessionId: string, title: string) => Promise<void>;
+  updateSessionAllowDangerous: (sessionId: string, allowDangerous: boolean) => Promise<void>;
+  deleteSession: (sessionId: string) => Promise<void>;
   addConversationTurn: (sessionId: string, turn: ConversationTurn) => void;
   setCurrentSessionId: (sessionId: string | undefined) => void;
-  saveSessionsToStorage: () => void;
-  loadSessionsFromStorage: () => void;
+  setSessionLoading: (sessionId: string, isLoading: boolean) => void;
+  isSessionLoading: (sessionId: string) => boolean;
+  loadSessionsFromBackend: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
@@ -29,49 +34,42 @@ interface SessionProviderProps {
   children: React.ReactNode;
 }
 
-const STORAGE_KEY = 'guidara-sessions';
-
 export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) => {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [currentSessionId, setCurrentSessionIdState] = useState<string | undefined>();
+  const [loadingSessions, setLoadingSessions] = useState<Set<string>>(new Set());
+  const api = useApi();
 
-  // Load sessions from localStorage on mount
-  useEffect(() => {
-    loadSessionsFromStorage();
-  }, []);
 
-  // Auto-save sessions when they change
-  useEffect(() => {
-    if (sessions.length > 0) {
-      saveSessionsToStorage();
-    }
-  }, [sessions]);
 
-  const generateSessionId = (): string => {
-    // Generate a UUID v4 format compatible session ID
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-      const r = Math.random() * 16 | 0;
-      const v = c === 'x' ? r : (r & 0x3 | 0x8);
-      return v.toString(16);
-    });
+  const convertSessionResponseToSession = (sessionResponse: SessionResponse): Session => {
+    return {
+      id: sessionResponse.id,
+      title: sessionResponse.projectName,
+      workingDir: sessionResponse.workingDir || '/tmp',
+      conversationHistory: [],
+      createdAt: new Date(sessionResponse.createdAt),
+      lastActivity: new Date(sessionResponse.lastActivity || sessionResponse.createdAt),
+      totalTurns: sessionResponse.totalTurns || 0,
+      allowDangerous: sessionResponse.allowDangerous || false,
+    };
   };
 
-  const createSession = useCallback((title?: string, workingDir = '/tmp'): Session => {
-    const now = new Date();
-    const session: Session = {
-      id: generateSessionId(),
-      title,
-      workingDir,
-      conversationHistory: [],
-      createdAt: now,
-      lastActivity: now,
-      totalCost: 0,
-      totalTurns: 0,
-    };
-
-    setSessions(prev => [...prev, session]);
-    return session;
-  }, []);
+  const createSession = useCallback(async (title?: string, workingDir = '/tmp'): Promise<Session> => {
+    try {
+      const request: CreateSessionRequest = {
+        projectName: title,
+        workingDir,
+      };
+      const sessionResponse = await api.createSession(request);
+      const session = convertSessionResponseToSession(sessionResponse);
+      setSessions(prev => [...prev, session]);
+      return session;
+    } catch (error) {
+      console.error('Failed to create session:', error);
+      throw error;
+    }
+  }, [api]);
 
   const getSession = useCallback((sessionId: string): Session | undefined => {
     return sessions.find(session => session.id === sessionId);
@@ -90,23 +88,55 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     });
   }, []);
 
-  const updateSessionTitle = useCallback((sessionId: string, title: string): void => {
-    console.log('updateSessionTitle called:', sessionId, title);
-    const trimmedTitle = title.trim() || undefined;
-    console.log('Updating session with title:', trimmedTitle);
-    updateSession(sessionId, { title: trimmedTitle });
-  }, [updateSession]);
-
-  const deleteSession = useCallback((sessionId: string): void => {
-    setSessions(prev => prev.filter(session => session.id !== sessionId));
-    if (currentSessionId === sessionId) {
-      setCurrentSessionIdState(undefined);
+  const updateSessionTitle = useCallback(async (sessionId: string, title: string): Promise<void> => {
+    try {
+      const trimmedTitle = title.trim() || undefined;
+      const request: UpdateSessionTitleRequest = {
+        title: trimmedTitle || '',
+      };
+      const sessionResponse = await api.updateSessionTitle(sessionId, request);
+      const updatedSession = convertSessionResponseToSession(sessionResponse);
+      setSessions(prev => 
+        prev.map(session => 
+          session.id === sessionId ? updatedSession : session
+        )
+      );
+    } catch (error) {
+      console.error('Failed to update session title:', error);
+      throw error;
     }
-    
-    // Remove from localStorage if exists
-    const sessionKey = `${STORAGE_KEY}-${sessionId}`;
-    localStorage.removeItem(sessionKey);
-  }, [currentSessionId]);
+  }, [api]);
+
+  const updateSessionAllowDangerous = useCallback(async (sessionId: string, allowDangerous: boolean): Promise<void> => {
+    try {
+      const request: UpdateSessionAllowDangerousRequest = {
+        allowDangerous,
+      };
+      const sessionResponse = await api.updateSessionAllowDangerous(sessionId, request);
+      const updatedSession = convertSessionResponseToSession(sessionResponse);
+      setSessions(prev => 
+        prev.map(session => 
+          session.id === sessionId ? updatedSession : session
+        )
+      );
+    } catch (error) {
+      console.error('Failed to update session allow dangerous:', error);
+      throw error;
+    }
+  }, [api]);
+
+  const deleteSession = useCallback(async (sessionId: string): Promise<void> => {
+    try {
+      await api.deleteSession(sessionId);
+      setSessions(prev => prev.filter(session => session.id !== sessionId));
+      if (currentSessionId === sessionId) {
+        setCurrentSessionIdState(undefined);
+      }
+    } catch (error) {
+      console.error('Failed to delete session:', error);
+      throw error;
+    }
+  }, [api, currentSessionId]);
 
   const addConversationTurn = useCallback((sessionId: string, turn: ConversationTurn): void => {
     setSessions(prev => 
@@ -116,22 +146,17 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
           const existingTurnIndex = session.conversationHistory.findIndex(t => t.id === turn.id);
           
           let updatedHistory;
-          let costDifference = 0;
           let turnCountDifference = 0;
           
           if (existingTurnIndex >= 0) {
             // Replace existing turn
-            const oldTurn = session.conversationHistory[existingTurnIndex];
             updatedHistory = [...session.conversationHistory];
             updatedHistory[existingTurnIndex] = turn;
             
-            // Calculate cost difference (new cost - old cost)
-            costDifference = turn.cost_usd - oldTurn.cost_usd;
             turnCountDifference = 0; // No change in turn count
           } else {
             // Add new turn
             updatedHistory = [...session.conversationHistory, turn];
-            costDifference = turn.cost_usd;
             turnCountDifference = 1;
           }
           
@@ -139,17 +164,8 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
             ...session,
             conversationHistory: updatedHistory,
             lastActivity: new Date(),
-            totalCost: session.totalCost + costDifference,
             totalTurns: session.totalTurns + turnCountDifference,
           };
-          
-          // Save individual session data to localStorage
-          const sessionKey = `${STORAGE_KEY}-${sessionId}`;
-          localStorage.setItem(sessionKey, JSON.stringify({
-            title: updatedSession.title,
-            workingDir: updatedSession.workingDir,
-            conversationHistory: updatedSession.conversationHistory,
-          }));
           
           return updatedSession;
         }
@@ -162,71 +178,63 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
     setCurrentSessionIdState(sessionId);
   }, []);
 
-  const saveSessionsToStorage = useCallback((): void => {
-    const sessionMetadata = sessions.map(session => ({
-      id: session.id,
-      title: session.title,
-      workingDir: session.workingDir,
-      createdAt: session.createdAt,
-      lastActivity: session.lastActivity,
-      totalCost: session.totalCost,
-      totalTurns: session.totalTurns,
-    }));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionMetadata));
-  }, [sessions]);
-
-  const loadSessionsFromStorage = useCallback((): void => {
+  const loadSessionsFromBackend = useCallback(async (): Promise<void> => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const sessionMetadata = JSON.parse(stored);
-        const loadedSessions: Session[] = sessionMetadata.map((meta: any) => {
-          // Load individual session data
-          const sessionKey = `${STORAGE_KEY}-${meta.id}`;
-          const sessionData = localStorage.getItem(sessionKey);
-          let conversationHistory: ConversationTurn[] = [];
-          
-          if (sessionData) {
-            try {
-              const parsed = JSON.parse(sessionData);
-              conversationHistory = (parsed.conversationHistory || []).map((turn: any) => ({
-                ...turn,
-                timestamp: turn.timestamp ? new Date(turn.timestamp) : new Date(),
-              }));
-            } catch (e) {
-              console.warn(`Failed to parse session data for ${meta.id}:`, e);
-            }
-          }
-
-          return {
-            ...meta,
-            createdAt: new Date(meta.createdAt),
-            lastActivity: new Date(meta.lastActivity),
-            conversationHistory,
-          };
-        });
-        
-        setSessions(loadedSessions);
-      }
+      const sessionListResponse = await api.listSessions();
+      const loadedSessions = sessionListResponse.sessions.map((metadata) => ({
+        id: metadata.id,
+        title: metadata.title,
+        workingDir: metadata.workingDir,
+        conversationHistory: [],
+        createdAt: new Date(metadata.createdAt),
+        lastActivity: new Date(metadata.lastActivity),
+        totalTurns: metadata.totalTurns,
+        allowDangerous: false, // Default value for sessions loaded from metadata
+      }));
+      setSessions(loadedSessions);
     } catch (error) {
-      console.error('Failed to load sessions from storage:', error);
+      console.error('Failed to load sessions from backend:', error);
     }
-  }, []);
+  }, [api]);
+
+  // Load sessions from backend on mount
+  useEffect(() => {
+    loadSessionsFromBackend();
+  }, [loadSessionsFromBackend]);
 
   const currentSession = currentSessionId ? getSession(currentSessionId) : undefined;
+
+  const setSessionLoading = useCallback((sessionId: string, isLoading: boolean): void => {
+    setLoadingSessions(prev => {
+      const newSet = new Set(prev);
+      if (isLoading) {
+        newSet.add(sessionId);
+      } else {
+        newSet.delete(sessionId);
+      }
+      return newSet;
+    });
+  }, []);
+
+  const isSessionLoading = useCallback((sessionId: string): boolean => {
+    return loadingSessions.has(sessionId);
+  }, [loadingSessions]);
 
   const value: SessionContextType = {
     sessions,
     currentSession,
+    loadingSessions,
     createSession,
     getSession,
     updateSession,
     updateSessionTitle,
+    updateSessionAllowDangerous,
     deleteSession,
     addConversationTurn,
     setCurrentSessionId,
-    saveSessionsToStorage,
-    loadSessionsFromStorage,
+    setSessionLoading,
+    isSessionLoading,
+    loadSessionsFromBackend,
   };
 
   return (

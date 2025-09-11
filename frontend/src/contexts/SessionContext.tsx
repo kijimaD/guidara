@@ -197,9 +197,17 @@ export const SessionProvider: React.FC<SessionProviderProps> = ({ children }) =>
           let turnCountDifference = 0;
           
           if (existingTurnIndex >= 0) {
-            // Replace existing turn
+            // Merge with existing turn to preserve important fields like prompt
+            const existingTurn = session.conversationHistory[existingTurnIndex];
             updatedHistory = [...session.conversationHistory];
-            updatedHistory[existingTurnIndex] = turn;
+            updatedHistory[existingTurnIndex] = {
+              ...existingTurn, // Keep existing data first
+              ...turn, // Apply new data
+              // Explicitly preserve prompt if it exists in the existing turn and is missing in new turn
+              prompt: turn.prompt || existingTurn.prompt,
+              // Preserve timestamp if it exists in the existing turn and is missing in new turn
+              timestamp: existingTurn.timestamp || turn.timestamp,
+            };
             
             turnCountDifference = 0; // No change in turn count
           } else {

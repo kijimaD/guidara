@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { FiSend } from 'react-icons/fi';
 
 interface FastInputBoxProps {
   value: string;
@@ -100,7 +101,7 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
             }
           }}
         >
-          {disabled ? '...' : '→'}
+          {disabled ? '送信中...' : <FiSend size={20} />}
         </button>
       </form>
       <div style={{ textAlign: 'center', marginTop: '8px', fontSize: '12px', color: '#6b7280' }}>

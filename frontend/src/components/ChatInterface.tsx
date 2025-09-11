@@ -98,9 +98,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         const session = getSession(sessionId);
         const existingTurn = session?.conversationHistory.find(t => t.id === turnId);
         
+        // Warn if existing turn is not found, but continue processing
+        if (!existingTurn) {
+          console.warn(`Existing turn with ID ${turnId} not found in session ${sessionId}. This may cause message display issues.`);
+        }
+        
         const completedTurn: ConversationTurn = {
           id: turnId,
-          prompt: existingTurn?.prompt || '', // Preserve original prompt
+          // Only provide prompt if not already set in existing turn
+          prompt: existingTurn?.prompt || '', // This should not be empty due to addConversationTurn fix
           response: result.result,
           timestamp: existingTurn?.timestamp || new Date(), // Preserve original timestamp
           duration_ms: result.duration_ms,
@@ -126,9 +132,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         const session = getSession(sessionId);
         const existingTurn = session?.conversationHistory.find(t => t.id === turnId);
         
+        // Warn if existing turn is not found, but continue processing
+        if (!existingTurn) {
+          console.warn(`Existing turn with ID ${turnId} not found in session ${sessionId}. This may cause message display issues.`);
+        }
+        
         const errorTurn: ConversationTurn = {
           id: turnId,
-          prompt: existingTurn?.prompt || '', // Preserve original prompt
+          prompt: existingTurn?.prompt || '', // This should not be empty due to addConversationTurn fix
           response: '',
           timestamp: existingTurn?.timestamp || new Date(), // Preserve original timestamp
           duration_ms: 0,

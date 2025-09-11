@@ -4,7 +4,6 @@ import {
   Button,
   HStack,
   Text,
-  Spinner,
   Icon
 } from '@chakra-ui/react';
 import { FiSend } from 'react-icons/fi';
@@ -36,7 +35,7 @@ const InputBox: React.FC<InputBoxProps> = React.memo(({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (value.trim() && !disabled && !composingRef.current) {
+    if (value.trim() && !composingRef.current) {
       onSend(value);
       onChange('');
     }
@@ -58,11 +57,11 @@ const InputBox: React.FC<InputBoxProps> = React.memo(({
   };
 
   // Inline calculation - fastest possible
-  const isButtonDisabled = !value.trim() || disabled || composingRef.current;
+  const isButtonDisabled = !value.trim() || composingRef.current;
 
   return (
     <Box as="form" onSubmit={handleSubmit} w="full">
-      <HStack gap={3} align="flex-end">
+      <HStack gap={2} align="flex-end">
         <textarea
           ref={textareaRef}
           value={value}
@@ -72,16 +71,17 @@ const InputBox: React.FC<InputBoxProps> = React.memo(({
           onCompositionEnd={handleCompositionEnd}
           placeholder={placeholder}
           disabled={disabled}
-          rows={4}
+          rows={2}
           style={{
             width: '100%',
-            height: '120px',
+            minHeight: '42px',
+            maxHeight: '80px',
             resize: 'none',
-            padding: '12px',
-            fontSize: '16px',
-            lineHeight: '1.5',
+            padding: '8px 10px',
+            fontSize: '14px',
+            lineHeight: '1.4',
             border: '1px solid #d1d5db',
-            borderRadius: '8px',
+            borderRadius: '6px',
             backgroundColor: 'white',
             outline: 'none',
             fontFamily: 'inherit',
@@ -101,18 +101,14 @@ const InputBox: React.FC<InputBoxProps> = React.memo(({
           type="submit"
           disabled={isButtonDisabled}
           colorScheme="blue"
-          size="lg"
-          minW="60px"
-          h="60px"
+          size="sm"
+          minW="42px"
+          h="42px"
         >
-          {disabled ? (
-            <Spinner size="sm" />
-          ) : (
-            <Icon as={FiSend} />
-          )}
+          <Icon as={FiSend} />
         </Button>
       </HStack>
-      <Text fontSize="xs" color="gray.500" mt={2} textAlign="center">
+      <Text fontSize="xs" color="gray.500" mt={1} textAlign="center">
         Press Enter to send, Shift+Enter for new line
       </Text>
     </Box>

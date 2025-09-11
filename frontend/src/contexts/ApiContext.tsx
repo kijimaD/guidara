@@ -46,7 +46,7 @@ interface ApiProviderProps {
 
 export const ApiProvider: React.FC<ApiProviderProps> = ({ 
   children, 
-  baseURL = 'http://localhost:8010' 
+  baseURL = 'http://localhost:8010'
 }) => {
   const configuration = new Configuration({
     basePath: baseURL,

@@ -4,9 +4,6 @@ import {
   VStack,
   Flex,
   Button,
-  Checkbox,
-  HStack,
-  Text,
 } from '@chakra-ui/react';
 import { useApi } from '../contexts/ApiContext';
 import { useSession } from '../contexts/SessionContext';
@@ -59,12 +56,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onSessionChange
 }) => {
   const { claudeQueryAsync, claudeJobStatus, claudeJobResult } = useApi();
-  const { currentSession, createSession, addConversationTurn, setCurrentSessionId, updateSession, setSessionLoading, isSessionLoading, getSession, loadSessionFromBackend, updateSessionAllowDangerous } = useSession();
+  const { currentSession, createSession, addConversationTurn, setCurrentSessionId, updateSession, setSessionLoading, isSessionLoading, getSession, loadSessionFromBackend } = useSession();
   const [input, setInput] = useState('');
   const [workingDir] = useState('/tmp');
   const [projectName] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, setActiveJobs] = useState<Map<string, string>>(new Map()); // turnId -> jobId
+  const [messageQueue, setMessageQueue] = useState<string[]>([]); // メッセージキュー
 
   // Set current session when sessionId changes and load from backend
   useEffect(() => {
@@ -127,6 +125,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           return newMap;
         });
         
+        // キューに待機中のメッセージがある場合は処理
+        processMessageQueue(sessionId);
+        
       } else if (status.status === 'failed') {
         // Handle failed job - preserve original turn data
         const session = getSession(sessionId);
@@ -157,6 +158,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           return newMap;
         });
         
+        // エラー後もキューを処理
+        processMessageQueue(sessionId);
+        
       } else {
         // Still running or pending, continue polling
         setTimeout(() => pollJobStatus(jobId, turnId, sessionId), 1000);
@@ -171,20 +175,114 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         newMap.delete(turnId);
         return newMap;
       });
+      
+      // エラー後もキューを処理
+      processMessageQueue(sessionId);
     }
   }, [claudeJobStatus, claudeJobResult, addConversationTurn, setSessionLoading, getSession]);
 
+  // キューからメッセージを処理する関数
+  const processMessageQueue = useCallback(async (sessionId: string) => {
+    if (messageQueue.length === 0) return;
+    
+    // キューから最初のメッセージを取得
+    const nextMessage = messageQueue[0];
+    setMessageQueue(prev => prev.slice(1));
+    
+    // メッセージを実際に送信
+    await sendMessageInternal(nextMessage, sessionId);
+  }, [messageQueue]);
 
+  // 内部的な送信処理（キューイング用）
+  const sendMessageInternal = useCallback(async (message: string, targetSessionId?: string) => {
+    // Create new session if none exists
+    let activeSession = currentSession;
+    if (!activeSession) {
+      const defaultTitle = projectName || getDefaultTitleFromPath(workingDir);
+      activeSession = await createSession(defaultTitle, workingDir);
+      onSessionChange(activeSession.id);
+    }
+
+    // Use provided sessionId or current session
+    const sessionId = targetSessionId || activeSession.id;
+
+    if (!message.trim()) return;
+
+    setSessionLoading(sessionId, true);
+
+    const turnId = `turn-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    
+    // Immediately add user message to conversation history (pending response)
+    const pendingTurn: ConversationTurn = {
+      id: turnId,
+      prompt: message,
+      response: '', // Empty response initially
+      timestamp: new Date(),
+      duration_ms: 0,
+      usage: {},
+    };
+
+    addConversationTurn(sessionId, pendingTurn);
+    
+    try {
+      // Prepare request params for async API
+      const requestParams: any = {
+        prompt: message,
+        workingDir: activeSession.workingDir,
+        outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
+        dangerous: activeSession.allowDangerous,
+      };
+      
+      // Always add sessionId for existing sessions
+      requestParams.sessionId = sessionId;
+      
+      // Start async job
+      const jobResponse = await claudeQueryAsync(requestParams);
+      
+      // Update session ID if Claude Code returned a different session ID
+      let finalSessionId = sessionId;
+      if (jobResponse.sessionId && jobResponse.sessionId !== sessionId) {
+        finalSessionId = jobResponse.sessionId;
+        // Update the session ID in our session manager
+        updateSession(sessionId, { id: finalSessionId });
+      }
+
+      // Track the job for this turn
+      setActiveJobs(prev => new Map(prev).set(turnId, jobResponse.jobId));
+      
+      // Start polling for job completion
+      pollJobStatus(jobResponse.jobId, turnId, finalSessionId);
+
+    } catch (error: any) {
+      // Update the conversation turn with error information
+      const errorTurn: ConversationTurn = {
+        id: turnId,
+        prompt: message,
+        response: '',
+        timestamp: new Date(),
+        duration_ms: 0,
+        usage: {},
+        error: error.message || 'Failed to start async job',
+      };
+
+      // Replace the pending turn with the error one
+      addConversationTurn(sessionId, errorTurn);
+      setSessionLoading(sessionId, false);
+      
+      // エラー後もキューを処理
+      if (currentSession) {
+        processMessageQueue(currentSession.id);
+      }
+    }
+  }, [currentSession, createSession, onSessionChange, projectName, workingDir, setSessionLoading, addConversationTurn, claudeQueryAsync, setActiveJobs, pollJobStatus, updateSession, processMessageQueue]);
 
   // Direct input change handler - zero overhead
   const handleInputChange = (newValue: string) => {
     setInput(newValue);
   };
 
-  // Memoize disabled state calculation
-  const isInputDisabled = useMemo(() => {
-    return currentSession ? isSessionLoading(currentSession.id) : false;
-  }, [currentSession, isSessionLoading]);
+  // 入力フィールドは送信中でも有効にする（キューイング対応）
+  const isInputDisabled = false;
 
   // State for conversation history virtualization
   const [showAllMessages, setShowAllMessages] = useState(false);
@@ -224,7 +322,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     return currentSession ? isSessionLoading(currentSession.id) : false;
   }, [currentSession, isSessionLoading]);
 
+  // 新しいメッセージ送信ハンドラー（キューイング対応）
   const handleSendMessage = useCallback(async (message: string) => {
+    if (!message.trim()) return;
+    
     // Create new session if none exists
     let activeSession = currentSession;
     if (!activeSession) {
@@ -233,83 +334,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       onSessionChange(activeSession.id);
     }
 
-    // Check if this specific session is already loading
-    if (!message.trim() || !activeSession || isSessionLoading(activeSession.id)) return;
-
+    // セッションがローディング中の場合はキューに追加
+    if (isSessionLoading(activeSession.id)) {
+      setMessageQueue(prev => [...prev, message]);
+      // キューに追加した後で入力をクリア
+      setInput('');
+      return;
+    }
+    
+    // 直接送信の場合も送信後に入力をクリア
     setInput('');
-    setSessionLoading(activeSession.id, true);
-
-    const turnId = `turn-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    
-    // Immediately add user message to conversation history (pending response)
-    const pendingTurn: ConversationTurn = {
-      id: turnId,
-      prompt: message,
-      response: '', // Empty response initially
-      timestamp: new Date(),
-      duration_ms: 0,
-      usage: {},
-    };
-
-    addConversationTurn(activeSession.id, pendingTurn);
-    
-    try {
-      // Prepare request params for async API
-      const requestParams: any = {
-        prompt: message,
-        workingDir: activeSession.workingDir,
-        outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
-        dangerous: activeSession.allowDangerous,
-      };
-      
-      // Always add sessionId for existing sessions
-      requestParams.sessionId = activeSession.id;
-      
-      // Start async job
-      const jobResponse = await claudeQueryAsync(requestParams);
-      
-      // Update session ID if Claude Code returned a different session ID
-      let finalSessionId = activeSession.id;
-      if (jobResponse.sessionId && jobResponse.sessionId !== activeSession.id) {
-        finalSessionId = jobResponse.sessionId;
-        // Update the session ID in our session manager
-        updateSession(activeSession.id, { id: finalSessionId });
-      }
-
-      // Track the job for this turn
-      setActiveJobs(prev => new Map(prev).set(turnId, jobResponse.jobId));
-      
-      // Start polling for job completion
-      pollJobStatus(jobResponse.jobId, turnId, finalSessionId);
-
-    } catch (error: any) {
-      // Update the conversation turn with error information
-      const errorTurn: ConversationTurn = {
-        id: turnId,
-        prompt: message,
-        response: '',
-        timestamp: new Date(),
-        duration_ms: 0,
-        usage: {},
-        error: error.message || 'Failed to start async job',
-      };
-
-      // Replace the pending turn with the error one
-      addConversationTurn(activeSession.id, errorTurn);
-      setSessionLoading(activeSession.id, false);
-    }
-  }, [currentSession, createSession, onSessionChange, projectName, workingDir, isSessionLoading, setInput, setSessionLoading, addConversationTurn, claudeQueryAsync, setActiveJobs, pollJobStatus, updateSession]);
-
-  // 危険な操作を許可するチェックボックスの変更ハンドラー
-  const handleDangerousChange = useCallback(async (checked: boolean) => {
-    if (currentSession) {
-      try {
-        await updateSessionAllowDangerous(currentSession.id, checked);
-      } catch (error) {
-        console.error('Failed to update session allow dangerous:', error);
-      }
-    }
-  }, [currentSession, updateSessionAllowDangerous]);
+    await sendMessageInternal(message, activeSession.id);
+  }, [currentSession, createSession, onSessionChange, projectName, workingDir, setInput, isSessionLoading, sendMessageInternal]);
 
   return (
     <Flex direction="column" height="100vh">
@@ -350,27 +386,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </Box>
 
       {/* Input Area */}
-      <VStack spacing={2} p={4} borderTop="1px" borderColor="gray.200" bg="white">
-        <HStack justify="flex-end" w="full">
-          <Checkbox
-            isChecked={currentSession?.allowDangerous || false}
-            onChange={(e) => handleDangerousChange(e.target.checked)}
-            colorScheme="red"
-            size="sm"
-          >
-            <Text fontSize="sm" color="red.600" fontWeight="medium">
-              危険な操作を許可する
-            </Text>
-          </Checkbox>
-        </HStack>
+      <Box p={2} bg="white">
         <FastInputBox
           value={input}
           onChange={handleInputChange}
           onSend={handleSendMessage}
           disabled={isInputDisabled}
           placeholder="Ask Claude Code anything..."
+          queueCount={messageQueue.length}
         />
-      </VStack>
+      </Box>
     </Flex>
   );
 };

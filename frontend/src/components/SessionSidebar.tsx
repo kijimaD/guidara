@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   Box,
   VStack,
@@ -20,6 +20,7 @@ import {
   FormLabel,
   HStack,
   Spinner,
+  Checkbox,
 } from '@chakra-ui/react';
 import { FiPlus, FiTrash2, FiFolder, FiSettings } from 'react-icons/fi';
 import { useSession } from '../contexts/SessionContext';
@@ -45,10 +46,21 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
   onProjectNameChange,
   onWorkingDirChange,
 }) => {
-  const { sessions, deleteSession, isSessionLoading } = useSession();
+  const { sessions, deleteSession, isSessionLoading, currentSession, updateSessionAllowDangerous } = useSession();
   const { isOpen: isSettingsOpen, onOpen: onSettingsOpen, onClose: onSettingsClose } = useDisclosure();
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [showDirectorySelector, setShowDirectorySelector] = useState(false);
+
+  // 危険な操作を許可するチェックボックスの変更ハンドラー
+  const handleDangerousChange = useCallback(async (checked: boolean) => {
+    if (currentSession) {
+      try {
+        await updateSessionAllowDangerous(currentSession.id, checked);
+      } catch (error) {
+        console.error('Failed to update session allow dangerous:', error);
+      }
+    }
+  }, [currentSession, updateSessionAllowDangerous]);
 
 
   const formatDate = (date: Date): string => {
@@ -111,13 +123,6 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
               </HStack>
             </Flex>
             
-            {/* Current working directory indicator */}
-            <HStack spacing={2} fontSize="sm" color="gray.600">
-              <FiFolder />
-              <Text noOfLines={1} fontFamily="mono">
-                {workingDir}
-              </Text>
-            </HStack>
           </Box>
 
           {/* Session List */}
@@ -160,13 +165,19 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                         {getSessionDisplayTitle(session.title, session.workingDir)}
                       </Text>
                       
-                      <HStack justify="space-between" fontSize="xs" color="gray.500">
-                        <Text>{session.totalTurns} turns</Text>
+                      <HStack spacing={2} fontSize="xs" color="gray.500">
+                        <FiFolder />
+                        <Text noOfLines={1} fontFamily="mono" flex="1">
+                          {session.workingDir}
+                        </Text>
                       </HStack>
                       
-                      <Text fontSize="xs" color="gray.400">
-                        {formatDate(session.lastActivity)}
-                      </Text>
+                      <HStack justify="space-between" fontSize="xs" color="gray.500">
+                        <Text>{session.totalTurns} turns</Text>
+                        <Text color="gray.400">
+                          {formatDate(session.lastActivity)}
+                        </Text>
+                      </HStack>
                     </VStack>
                     
                     <IconButton
@@ -259,6 +270,27 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 </Box>
               )}
               
+              {/* 危険な操作チェックボックス */}
+              <FormControl>
+                <FormLabel fontSize="sm">セッション設定</FormLabel>
+                <Checkbox
+                  isChecked={currentSession?.allowDangerous || false}
+                  onChange={(e) => handleDangerousChange(e.target.checked)}
+                  colorScheme="red"
+                  size="sm"
+                  isDisabled={!currentSession}
+                >
+                  <Text fontSize="sm" color="red.600" fontWeight="medium">
+                    危険な操作を許可する
+                  </Text>
+                </Checkbox>
+                {!currentSession && (
+                  <Text fontSize="xs" color="gray.500" mt={1}>
+                    セッションを選択してください
+                  </Text>
+                )}
+              </FormControl>
+              
               <Box bg="blue.50" p={3} rounded="md" border="1px" borderColor="blue.200">
                 <Text fontSize="sm" color="blue.800" mb={2}>
                   <strong>Tips:</strong>
@@ -267,6 +299,7 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                   <Text>• Project name is used as default session title</Text>
                   <Text>• Working directory determines where commands run</Text>
                   <Text>• Use "Browse" to select from available directories</Text>
+                  <Text>• 危険な操作を許可すると、システムファイルの変更などが可能になります</Text>
                 </VStack>
               </Box>
             </VStack>

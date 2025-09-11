@@ -7,6 +7,7 @@ interface FastInputBoxProps {
   onSend: (message: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  queueCount?: number; // キューに待機中のメッセージ数
 }
 
 const FastInputBox: React.FC<FastInputBoxProps> = ({
@@ -15,6 +16,7 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
   onSend,
   disabled = false,
   placeholder = 'Type your message...',
+  queueCount = 0,
 }) => {
   const composingRef = useRef(false);
 
@@ -24,9 +26,9 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (value.trim() && !disabled && !composingRef.current) {
+    if (value.trim() && !composingRef.current) {
       onSend(value);
-      onChange('');
+      // onSendの実装側で入力クリアを行うため、ここでは呼ばない
     }
   };
 
@@ -38,7 +40,7 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
   };
 
   return (
-    <div style={{ width: '100%', padding: '16px', backgroundColor: 'white', borderTop: '1px solid #e2e8f0' }}>
+    <div style={{ width: '100%', backgroundColor: 'white' }}>
       <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '12px', alignItems: 'flex-end' }}>
         <textarea
           value={value}
@@ -48,10 +50,10 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
           onCompositionEnd={() => { composingRef.current = false; }}
           placeholder={placeholder}
           disabled={disabled}
-          rows={4}
+          rows={2}
           style={{
             flex: 1,
-            height: '120px',
+            height: '60px',
             resize: 'none',
             padding: '12px',
             fontSize: '16px',
@@ -74,38 +76,42 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
         />
         <button
           type="submit"
-          disabled={!value.trim() || disabled || composingRef.current}
+          disabled={!value.trim() || composingRef.current}
           style={{
             minWidth: '60px',
             height: '60px',
-            backgroundColor: (!value.trim() || disabled || composingRef.current) ? '#94a3b8' : '#3b82f6',
+            backgroundColor: (!value.trim() || composingRef.current) ? '#94a3b8' : '#3b82f6',
             color: 'white',
             border: 'none',
             borderRadius: '8px',
             fontSize: '16px',
             fontWeight: '500',
-            cursor: (!value.trim() || disabled || composingRef.current) ? 'not-allowed' : 'pointer',
+            cursor: (!value.trim() || composingRef.current) ? 'not-allowed' : 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             transition: 'background-color 0.15s ease-in-out',
           }}
           onMouseOver={(e) => {
-            if (!(!value.trim() || disabled || composingRef.current)) {
+            if (!(!value.trim() || composingRef.current)) {
               e.currentTarget.style.backgroundColor = '#2563eb';
             }
           }}
           onMouseOut={(e) => {
-            if (!(!value.trim() || disabled || composingRef.current)) {
+            if (!(!value.trim() || composingRef.current)) {
               e.currentTarget.style.backgroundColor = '#3b82f6';
             }
           }}
         >
-          {disabled ? '送信中...' : <FiSend size={20} />}
+          <FiSend size={20} />
         </button>
       </form>
-      <div style={{ textAlign: 'center', marginTop: '8px', fontSize: '12px', color: '#6b7280' }}>
-        Press Enter to send, Shift+Enter for new line
+      <div style={{ textAlign: 'center', fontSize: '12px', color: '#6b7280' }}>
+        {queueCount > 0 ? (
+          <span>{queueCount}件のメッセージが待機中</span>
+        ) : (
+          'Press Enter to send, Shift+Enter for new line'
+        )}
       </div>
     </div>
   );

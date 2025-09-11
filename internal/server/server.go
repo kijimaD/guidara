@@ -94,6 +94,7 @@ func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface, se
 	router := gin.New()
 
 	// Add middleware
+	router.Use(CORSMiddleware())
 	router.Use(customLoggerMiddleware())
 	router.Use(gin.Recovery())
 
@@ -1024,5 +1025,29 @@ func customLoggerMiddleware() gin.HandlerFunc {
 				duration,
 			)
 		}
+	}
+}
+
+// CORSMiddleware configures CORS headers for development
+func CORSMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		origin := c.Request.Header.Get("Origin")
+
+		// 開発環境用にlocalhost:3000からのリクエストを許可
+		if origin == "http://localhost:3000" || origin == "http://127.0.0.1:3000" {
+			c.Header("Access-Control-Allow-Origin", origin)
+		}
+
+		c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")
+		c.Header("Access-Control-Allow-Headers", "Content-Type, Accept, Origin")
+		c.Header("Access-Control-Max-Age", "3600")
+
+		// OPTIONSリクエストに対するレスポンス
+		if c.Request.Method == "OPTIONS" {
+			c.AbortWithStatus(204)
+			return
+		}
+
+		c.Next()
 	}
 }

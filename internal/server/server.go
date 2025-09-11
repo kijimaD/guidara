@@ -114,9 +114,14 @@ func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface, se
 	// Add custom directory listing endpoint
 	router.GET("/api/directories", server.handleDirectoryList)
 
+	// Serve favicon files first (before other routes)
+	router.StaticFile("/favicon.ico", "./internal/server/dist/favicon.ico")
+	router.StaticFile("/favicon.svg", "./internal/server/dist/favicon.svg")
+
 	// Serve Vite built frontend
 	router.Static("/assets", "./internal/server/dist/assets")
 	router.StaticFile("/", "./internal/server/dist/index.html")
+
 	// Fallback for SPA routing
 	router.NoRoute(func(c *gin.Context) {
 		c.File("./internal/server/dist/index.html")

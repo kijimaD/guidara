@@ -98,6 +98,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(
             borderRadius="md"
             overflow="hidden"
             my={2}
+            maxW="100%"
           >
             <Flex
               justify="space-between"
@@ -121,7 +122,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(
                 <FiCopy />
               </IconButton>
             </Flex>
-            <Box overflow="auto">
+            <Box overflowX="auto" maxW="100%">
               <SyntaxHighlighter
                 style={isDark ? oneDark : oneLight}
                 language={language || "text"}
@@ -130,7 +131,11 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(
                   margin: 0,
                   background: "transparent",
                   fontSize: "0.875rem",
+                  maxWidth: "100%",
+                  whiteSpace: "pre",
                 }}
+                wrapLines={false}
+                wrapLongLines={false}
               >
                 {children}
               </SyntaxHighlighter>
@@ -176,7 +181,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(
             );
           },
           p: (props: any) => (
-            <Text mb={2} fontSize="sm">
+            <Text mb={2} fontSize={{ base: "xs", md: "sm" }}>
               {props.children}
             </Text>
           ),
@@ -206,7 +211,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(
             </Box>
           ),
           li: (props: any) => (
-            <Text as="li" mb={1} fontSize="sm">
+            <Text as="li" mb={1} fontSize={{ base: "xs", md: "sm" }}>
               {props.children}
             </Text>
           ),
@@ -217,23 +222,26 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(
     return (
       <Flex justify="flex-start" mb={4}>
         <Box
-          maxW="80%"
+          maxW={{ base: "100%", md: "80%" }}
+          minW="0"
           bg={isError ? errorBg : type === "user" ? userBg : assistantBg}
           color={type === "user" ? "white" : isError ? "red.800" : "gray.800"}
           borderRadius="lg"
-          p={4}
+          p={{ base: 3, md: 4 }}
           shadow="sm"
           border={type === "assistant" && !isError ? "1px" : "none"}
           borderColor={
             type === "assistant" && !isError ? "gray.200" : "transparent"
           }
+          overflow="hidden"
+          wordBreak="break-word"
         >
           {/* Message Header */}
           <Flex justify="space-between" align="center" mb={2}>
-            <Text fontSize="sm" fontWeight="bold" opacity={0.8}>
+            <Text fontSize={{ base: "xs", md: "sm" }} fontWeight="bold" opacity={0.8}>
               {type === "user" ? "You" : "Claude"}
             </Text>
-            <Text fontSize="xs" opacity={0.6}>
+            <Text fontSize={{ base: "2xs", md: "xs" }} opacity={0.6}>
               {formattedTime}
             </Text>
           </Flex>
@@ -249,7 +257,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(
                 color={isError ? "red.700" : "inherit"}
                 lineHeight="1.6"
                 whiteSpace="pre-wrap"
-                fontSize="sm"
+                fontSize={{ base: "xs", md: "sm" }}
               >
                 {content}
               </Text>

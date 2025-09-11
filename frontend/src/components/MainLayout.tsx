@@ -7,8 +7,15 @@ import {
   Button,
   Center,
   useDisclosure,
+  useBreakpointValue,
+  IconButton,
+  Drawer,
+  DrawerBody,
+  DrawerOverlay,
+  DrawerContent,
+  DrawerCloseButton,
 } from "@chakra-ui/react";
-import { FiMessageSquare, FiPlus } from "react-icons/fi";
+import { FiMessageSquare, FiPlus, FiMenu } from "react-icons/fi";
 import SessionSidebar from "./SessionSidebar";
 import ChatInterface from "./ChatInterface";
 import NewSessionDialog from "./NewSessionDialog";
@@ -24,6 +31,14 @@ const MainLayout: React.FC = () => {
     onOpen: onNewSessionOpen,
     onClose: onNewSessionClose,
   } = useDisclosure();
+  const {
+    isOpen: isSidebarOpen,
+    onOpen: onSidebarOpen,
+    onClose: onSidebarClose,
+  } = useDisclosure();
+  
+  // レスポンシブ対応：デスクトップかモバイルかを判定
+  const isMobile = useBreakpointValue({ base: true, md: false });
 
   // Auto-select the most recent session on first load
   useEffect(() => {
@@ -64,7 +79,7 @@ const MainLayout: React.FC = () => {
 
   const EmptyState: React.FC = () => (
     <Center height="100%" bg="gray.50">
-      <VStack spacing={6} textAlign="center" maxW="400px">
+      <VStack spacing={6} textAlign="center" maxW={{ base: "350px", md: "400px" }} px={{ base: 4, md: 0 }}>
         <Box p={6} rounded="full" bg="blue.50" color="blue.500">
           <FiMessageSquare size={48} />
         </Box>
@@ -109,40 +124,108 @@ const MainLayout: React.FC = () => {
     </Center>
   );
 
+  const sidebarComponent = (
+    <SessionSidebar
+      currentSessionId={currentSessionId}
+      onSessionSelect={(sessionId) => {
+        handleSessionSelect(sessionId);
+        if (isMobile) {
+          onSidebarClose(); // モバイルでセッション選択時にサイドバーを閉じる
+        }
+      }}
+      onNewSession={() => {
+        handleNewSession();
+        if (isMobile) {
+          onSidebarClose(); // モバイルで新規セッション作成時にサイドバーを閉じる
+        }
+      }}
+      workingDir={currentSession?.workingDir || "/tmp"}
+      projectName={currentSession?.title || ""}
+      onProjectNameChange={(name) => {
+        if (currentSession) {
+          updateSession(currentSession.id, { title: name });
+        }
+      }}
+      onWorkingDirChange={(dir) => {
+        if (currentSession) {
+          updateSession(currentSession.id, { workingDir: dir });
+        }
+      }}
+      isMobile={isMobile}
+    />
+  );
+
   return (
     <Flex height="100vh" bg="white">
-      {/* Left Sidebar */}
-      <SessionSidebar
-        currentSessionId={currentSessionId}
-        onSessionSelect={handleSessionSelect}
-        onNewSession={handleNewSession}
-        workingDir={currentSession?.workingDir || "/tmp"}
-        projectName={currentSession?.title || ""}
-        onProjectNameChange={(name) => {
-          if (currentSession) {
-            updateSession(currentSession.id, { title: name });
-          }
-        }}
-        onWorkingDirChange={(dir) => {
-          if (currentSession) {
-            updateSession(currentSession.id, { workingDir: dir });
-          }
-        }}
-      />
+      {/* デスクトップ用固定サイドバー */}
+      {!isMobile && sidebarComponent}
 
-      {/* Main Content Area */}
-      <Box flex="1" position="relative">
-        {currentSessionId ? (
-          <ChatInterface
-            sessionId={currentSessionId}
-            onSessionChange={handleSessionChange}
-          />
-        ) : (
-          <EmptyState />
+      {/* メインコンテンツエリア */}
+      <Flex flex="1" direction="column" position="relative">
+        {/* モバイル用ヘッダー */}
+        {isMobile && (
+          <Box
+            p={3}
+            bg="white"
+            borderBottom="1px"
+            borderColor="gray.200"
+            display="flex"
+            alignItems="center"
+            justifyContent="space-between"
+          >
+            <IconButton
+              aria-label="Open sidebar"
+              icon={<FiMenu />}
+              onClick={onSidebarOpen}
+              variant="ghost"
+              size="sm"
+            />
+            <Text fontSize="lg" fontWeight="bold">
+              Guidara
+            </Text>
+            <Button
+              leftIcon={<FiPlus />}
+              size="sm"
+              colorScheme="blue"
+              onClick={handleNewSession}
+            >
+              New
+            </Button>
+          </Box>
         )}
-      </Box>
 
-      {/* New Session Dialog */}
+        {/* チャットエリア */}
+        <Box flex="1" position="relative">
+          {currentSessionId ? (
+            <ChatInterface
+              sessionId={currentSessionId}
+              onSessionChange={handleSessionChange}
+            />
+          ) : (
+            <EmptyState />
+          )}
+        </Box>
+      </Flex>
+
+      {/* モバイル用ドロワーサイドバー */}
+      {isMobile && (
+        <Drawer
+          isOpen={isSidebarOpen}
+          placement="left"
+          onClose={onSidebarClose}
+          size="sm"
+        >
+          <DrawerOverlay />
+          <DrawerContent>
+            <DrawerCloseButton />
+            <DrawerBody p={0}>
+              {sidebarComponent}
+            </DrawerBody>
+          </DrawerContent>
+        </Drawer>
+      )}
+
+      {/* 新規セッションダイアログ */}
       <NewSessionDialog
         isOpen={isNewSessionOpen}
         onClose={onNewSessionClose}

@@ -453,12 +453,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       <Box
         flex="1"
         overflowY="auto"
-        p={4}
+        overflowX="hidden"
+        p={{ base: 2, md: 4 }}
         bg="gray.50"
         display="flex"
         justifyContent="center"
       >
-        <Box maxW="800px" w="100%">
+        <Box maxW={{ base: "100%", md: "800px" }} w="100%" minW="0" px={{ base: 2, md: 0 }}>
           <VStack gap={0} align="stretch">
             {/* Show load earlier messages button if there are hidden messages */}
             {hasHiddenMessages && (
@@ -490,8 +491,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </Box>
 
       {/* Input Area */}
-      <Box p={2} display="flex" justifyContent="center">
-        <Box maxW="800px" w="100%">
+      <Box p={{ base: 1, md: 2 }} display="flex" justifyContent="center">
+        <Box maxW={{ base: "100%", md: "800px" }} w="100%" minW="0" px={{ base: 1, md: 0 }}>
           <FastInputBox
             value={input}
             onChange={handleInputChange}

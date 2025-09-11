@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { FiSend } from "react-icons/fi";
 
 interface FastInputBoxProps {
@@ -21,6 +21,19 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
   queueCount = 0,
 }) => {
   const composingRef = useRef(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  // モバイル判定
+  useEffect(() => {
+    const checkIsMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    
+    checkIsMobile();
+    window.addEventListener('resize', checkIsMobile);
+    
+    return () => window.removeEventListener('resize', checkIsMobile);
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     onChange(e.target.value);
@@ -45,7 +58,7 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
     <div style={{ width: "100%", backgroundColor: "white" }}>
       <form
         onSubmit={handleSubmit}
-        style={{ display: "flex", gap: "12px", alignItems: "flex-end" }}
+        style={{ display: "flex", gap: isMobile ? "8px" : "12px", alignItems: "flex-end" }}
       >
         <textarea
           value={value}
@@ -62,17 +75,19 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
           rows={2}
           style={{
             flex: 1,
-            height: "60px",
+            height: isMobile ? "48px" : "60px",
             resize: "none",
-            padding: "12px",
-            fontSize: "16px",
+            padding: isMobile ? "8px 12px" : "12px",
+            fontSize: "16px", // モバイルでズーム防止のため16px固定
             lineHeight: "1.5",
             border: "1px solid #d1d5db",
-            borderRadius: "8px",
+            borderRadius: isMobile ? "6px" : "8px",
             backgroundColor: "white",
             outline: "none",
             fontFamily: "system-ui, -apple-system, sans-serif",
             transition: "border-color 0.15s ease-in-out",
+            WebkitAppearance: "none", // iOS Safari用
+            boxSizing: "border-box",
           }}
           onFocus={(e) => {
             e.target.style.borderColor = "#3b82f6";
@@ -88,13 +103,13 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
           type="submit"
           disabled={!value.trim() || composingRef.current}
           style={{
-            minWidth: "60px",
-            height: "60px",
+            minWidth: isMobile ? "48px" : "60px",
+            height: isMobile ? "48px" : "60px",
             backgroundColor:
               !value.trim() || composingRef.current ? "#94a3b8" : "#3b82f6",
             color: "white",
             border: "none",
-            borderRadius: "8px",
+            borderRadius: isMobile ? "6px" : "8px",
             fontSize: "16px",
             fontWeight: "500",
             cursor:
@@ -103,6 +118,8 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
             alignItems: "center",
             justifyContent: "center",
             transition: "background-color 0.15s ease-in-out",
+            WebkitTapHighlightColor: "transparent", // タップハイライト除去
+            touchAction: "manipulation", // タップ遅延除去
           }}
           onMouseOver={(e) => {
             if (!(!value.trim() || composingRef.current)) {
@@ -115,14 +132,20 @@ const FastInputBox: React.FC<FastInputBoxProps> = ({
             }
           }}
         >
-          <FiSend size={20} />
+          <FiSend size={isMobile ? 16 : 20} />
         </button>
       </form>
-      <div style={{ textAlign: "center", fontSize: "12px", color: "#6b7280" }}>
+      <div style={{ 
+        textAlign: "center", 
+        fontSize: isMobile ? "11px" : "12px", 
+        color: "#6b7280",
+        marginTop: "4px",
+        padding: isMobile ? "0 4px" : "0"
+      }}>
         {queueCount > 0 ? (
           <span>{queueCount}件のメッセージが待機中</span>
         ) : (
-          "Press Enter to send, Shift+Enter for new line"
+          isMobile ? "タップして送信" : "Press Enter to send, Shift+Enter for new line"
         )}
       </div>
     </div>

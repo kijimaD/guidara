@@ -36,6 +36,7 @@ interface SessionSidebarProps {
   projectName: string;
   onProjectNameChange: (name: string) => void;
   onWorkingDirChange: (dir: string) => void;
+  isMobile?: boolean;
 }
 
 const SessionSidebar: React.FC<SessionSidebarProps> = ({
@@ -46,6 +47,7 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
   projectName,
   onProjectNameChange,
   onWorkingDirChange,
+  isMobile = false,
 }) => {
   const {
     sessions,
@@ -104,10 +106,10 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
   return (
     <>
       <Box
-        width="320px"
-        height="100vh"
+        width={isMobile ? "100%" : "320px"}
+        height={isMobile ? "100%" : "100vh"}
         bg="gray.50"
-        borderRight="1px"
+        borderRight={isMobile ? "none" : "1px"}
         borderColor="gray.200"
         overflowY="auto"
       >

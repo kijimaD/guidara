@@ -73,11 +73,11 @@ export interface AsyncJobResponse {
      */
     'createdAt': string;
     /**
-     * Session ID if applicable
+     * Talk ID if applicable
      * @type {string}
      * @memberof AsyncJobResponse
      */
-    'sessionId'?: string;
+    'talkId'?: string;
 }
 
 export const AsyncJobResponseStatusEnum = {
@@ -108,11 +108,11 @@ export interface ClaudeQueryRequest {
      */
     'workingDir'?: string;
     /**
-     * Optional session ID for stateful conversation
+     * Optional talk ID for stateful conversation
      * @type {string}
      * @memberof ClaudeQueryRequest
      */
-    'sessionId'?: string;
+    'talkId'?: string;
     /**
      * Continue from previous conversation without specific session ID
      * @type {boolean}
@@ -190,7 +190,7 @@ export interface ClaudeQueryResponse {
      */
     'result': string;
     /**
-     * Session ID for conversation continuation
+     * Talk ID for conversation continuation
      * @type {string}
      * @memberof ClaudeQueryResponse
      */
@@ -326,19 +326,19 @@ export interface ConversationTurn {
 /**
  * 
  * @export
- * @interface CreateSessionRequest
+ * @interface CreateTalkRequest
  */
-export interface CreateSessionRequest {
+export interface CreateTalkRequest {
     /**
-     * Optional project name for the session
+     * Optional project name for the talk
      * @type {string}
-     * @memberof CreateSessionRequest
+     * @memberof CreateTalkRequest
      */
     'projectName'?: string;
     /**
      * Working directory path (must be absolute)
      * @type {string}
-     * @memberof CreateSessionRequest
+     * @memberof CreateTalkRequest
      */
     'workingDir'?: string;
 }
@@ -405,11 +405,11 @@ export interface JobStatusResponse {
      */
     'completedAt'?: string;
     /**
-     * Session ID if applicable
+     * Talk ID if applicable
      * @type {string}
      * @memberof JobStatusResponse
      */
-    'sessionId'?: string;
+    'talkId'?: string;
     /**
      * 
      * @type {JobStatusResponseProgress}
@@ -455,192 +455,198 @@ export interface JobStatusResponseProgress {
 /**
  * 
  * @export
- * @interface SessionDetailResponse
+ * @interface TalkDetailResponse
  */
-export interface SessionDetailResponse {
+export interface TalkDetailResponse {
     /**
-     * Unique session identifier (UUID v4)
+     * Unique talk identifier (UUID v4)
      * @type {string}
-     * @memberof SessionDetailResponse
+     * @memberof TalkDetailResponse
      */
     'id': string;
     /**
-     * Session title/project name
+     * Talk title/project name
      * @type {string}
-     * @memberof SessionDetailResponse
+     * @memberof TalkDetailResponse
      */
     'title'?: string;
     /**
      * Working directory path
      * @type {string}
-     * @memberof SessionDetailResponse
+     * @memberof TalkDetailResponse
      */
     'workingDir': string;
     /**
-     * Session creation timestamp
+     * Talk creation timestamp
      * @type {string}
-     * @memberof SessionDetailResponse
+     * @memberof TalkDetailResponse
      */
     'createdAt': string;
     /**
      * Last activity timestamp
      * @type {string}
-     * @memberof SessionDetailResponse
+     * @memberof TalkDetailResponse
      */
     'lastActivity': string;
     /**
      * Total number of conversation turns
      * @type {number}
-     * @memberof SessionDetailResponse
+     * @memberof TalkDetailResponse
      */
     'totalTurns': number;
     /**
      * Allow dangerous operations flag
      * @type {boolean}
-     * @memberof SessionDetailResponse
+     * @memberof TalkDetailResponse
      */
     'allowDangerous'?: boolean;
     /**
      * Complete conversation history
      * @type {Array<ConversationTurn>}
-     * @memberof SessionDetailResponse
+     * @memberof TalkDetailResponse
      */
     'conversationHistory': Array<ConversationTurn>;
 }
 /**
  * 
  * @export
- * @interface SessionListResponse
+ * @interface TalkListResponse
  */
-export interface SessionListResponse {
+export interface TalkListResponse {
     /**
-     * List of session metadata
-     * @type {Array<SessionMetadata>}
-     * @memberof SessionListResponse
+     * List of talk metadata
+     * @type {Array<TalkMetadata>}
+     * @memberof TalkListResponse
      */
-    'sessions': Array<SessionMetadata>;
+    'talks'?: Array<TalkMetadata>;
 }
 /**
  * 
  * @export
- * @interface SessionMetadata
+ * @interface TalkMetadata
  */
-export interface SessionMetadata {
+export interface TalkMetadata {
     /**
-     * Unique session identifier (UUID v4)
+     * Unique talk identifier (UUID v4)
      * @type {string}
-     * @memberof SessionMetadata
+     * @memberof TalkMetadata
      */
     'id': string;
     /**
-     * Session title/project name
+     * Associated Claude Code session identifier
      * @type {string}
-     * @memberof SessionMetadata
+     * @memberof TalkMetadata
+     */
+    'claudeCodeSessionId'?: string;
+    /**
+     * Talk title/project name
+     * @type {string}
+     * @memberof TalkMetadata
      */
     'title'?: string;
     /**
      * Working directory path
      * @type {string}
-     * @memberof SessionMetadata
+     * @memberof TalkMetadata
      */
     'workingDir': string;
     /**
-     * Session creation timestamp
+     * Talk creation timestamp
      * @type {string}
-     * @memberof SessionMetadata
+     * @memberof TalkMetadata
      */
     'createdAt': string;
     /**
      * Last activity timestamp
      * @type {string}
-     * @memberof SessionMetadata
+     * @memberof TalkMetadata
      */
     'lastActivity': string;
     /**
      * Total number of conversation turns
      * @type {number}
-     * @memberof SessionMetadata
+     * @memberof TalkMetadata
      */
     'totalTurns': number;
     /**
-     * Session file size in bytes
+     * Talk file size in bytes
      * @type {number}
-     * @memberof SessionMetadata
+     * @memberof TalkMetadata
      */
     'fileSize': number;
 }
 /**
  * 
  * @export
- * @interface SessionResponse
+ * @interface TalkResponse
  */
-export interface SessionResponse {
+export interface TalkResponse {
     /**
-     * Unique session identifier (UUID v4)
+     * Unique talk identifier (UUID v4)
      * @type {string}
-     * @memberof SessionResponse
+     * @memberof TalkResponse
      */
     'id': string;
     /**
      * Project name
      * @type {string}
-     * @memberof SessionResponse
+     * @memberof TalkResponse
      */
     'projectName'?: string;
     /**
      * Working directory path
      * @type {string}
-     * @memberof SessionResponse
+     * @memberof TalkResponse
      */
     'workingDir': string;
     /**
-     * Session creation timestamp
+     * Talk creation timestamp
      * @type {string}
-     * @memberof SessionResponse
+     * @memberof TalkResponse
      */
     'createdAt': string;
     /**
      * Last activity timestamp
      * @type {string}
-     * @memberof SessionResponse
+     * @memberof TalkResponse
      */
     'lastActivity'?: string;
     /**
      * Total number of conversation turns
      * @type {number}
-     * @memberof SessionResponse
+     * @memberof TalkResponse
      */
     'totalTurns': number;
     /**
      * Allow dangerous operations flag
      * @type {boolean}
-     * @memberof SessionResponse
+     * @memberof TalkResponse
      */
     'allowDangerous'?: boolean;
 }
 /**
  * 
  * @export
- * @interface UpdateSessionAllowDangerousRequest
+ * @interface UpdateTalkAllowDangerousRequest
  */
-export interface UpdateSessionAllowDangerousRequest {
+export interface UpdateTalkAllowDangerousRequest {
     /**
      * Allow dangerous operations flag
      * @type {boolean}
-     * @memberof UpdateSessionAllowDangerousRequest
+     * @memberof UpdateTalkAllowDangerousRequest
      */
     'allowDangerous': boolean;
 }
 /**
  * 
  * @export
- * @interface UpdateSessionTitleRequest
+ * @interface UpdateTalkTitleRequest
  */
-export interface UpdateSessionTitleRequest {
+export interface UpdateTalkTitleRequest {
     /**
-     * New title for the session
+     * New title for the talk
      * @type {string}
-     * @memberof UpdateSessionTitleRequest
+     * @memberof UpdateTalkTitleRequest
      */
     'title': string;
 }
@@ -995,22 +1001,22 @@ export class HealthApi extends BaseAPI {
 
 
 /**
- * SessionsApi - axios parameter creator
+ * TalksApi - axios parameter creator
  * @export
  */
-export const SessionsApiAxiosParamCreator = function (configuration?: Configuration) {
+export const TalksApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * Create a new Claude Code session with specified project settings
-         * @summary Create a new session
-         * @param {CreateSessionRequest} createSessionRequest 
+         * Create a new talk with specified project settings
+         * @summary Create a new talk
+         * @param {CreateTalkRequest} createTalkRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        createSession: async (createSessionRequest: CreateSessionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'createSessionRequest' is not null or undefined
-            assertParamExists('createSession', 'createSessionRequest', createSessionRequest)
-            const localVarPath = `/api/sessions`;
+        createTalk: async (createTalkRequest: CreateTalkRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'createTalkRequest' is not null or undefined
+            assertParamExists('createTalk', 'createTalkRequest', createTalkRequest)
+            const localVarPath = `/api/talks`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1029,7 +1035,7 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(createSessionRequest, localVarRequestOptions, configuration)
+            localVarRequestOptions.data = serializeDataIfNeeded(createTalkRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1037,17 +1043,17 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Delete a session and all its conversation history
-         * @summary Delete a session
-         * @param {string} sessionId Session ID
+         * Delete a talk and all its conversation history
+         * @summary Delete a talk
+         * @param {string} talkId Talk ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        deleteSession: async (sessionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'sessionId' is not null or undefined
-            assertParamExists('deleteSession', 'sessionId', sessionId)
-            const localVarPath = `/api/sessions/{sessionId}`
-                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+        deleteTalk: async (talkId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'talkId' is not null or undefined
+            assertParamExists('deleteTalk', 'talkId', talkId)
+            const localVarPath = `/api/talks/{talkId}`
+                .replace(`{${"talkId"}}`, encodeURIComponent(String(talkId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1071,17 +1077,17 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Get detailed session information including conversation history
-         * @summary Get a specific session
-         * @param {string} sessionId Session ID
+         * Get detailed talk information including conversation history
+         * @summary Get a specific talk
+         * @param {string} talkId Talk ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getSession: async (sessionId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'sessionId' is not null or undefined
-            assertParamExists('getSession', 'sessionId', sessionId)
-            const localVarPath = `/api/sessions/{sessionId}`
-                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+        getTalk: async (talkId: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'talkId' is not null or undefined
+            assertParamExists('getTalk', 'talkId', talkId)
+            const localVarPath = `/api/talks/{talkId}`
+                .replace(`{${"talkId"}}`, encodeURIComponent(String(talkId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1105,13 +1111,13 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Get a list of all sessions with metadata (excluding conversation history)
-         * @summary List all sessions
+         * Get a list of all talks with metadata (excluding conversation history)
+         * @summary List all talks
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        listSessions: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/api/sessions`;
+        listTalks: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/talks`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1135,20 +1141,20 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Update the dangerous operations permission flag for a specific session
-         * @summary Update session allow dangerous flag
-         * @param {string} sessionId Session ID
-         * @param {UpdateSessionAllowDangerousRequest} updateSessionAllowDangerousRequest 
+         * Update the dangerous operations permission flag for a specific talk
+         * @summary Update talk allow dangerous flag
+         * @param {string} talkId Talk ID
+         * @param {UpdateTalkAllowDangerousRequest} updateTalkAllowDangerousRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        updateSessionAllowDangerous: async (sessionId: string, updateSessionAllowDangerousRequest: UpdateSessionAllowDangerousRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'sessionId' is not null or undefined
-            assertParamExists('updateSessionAllowDangerous', 'sessionId', sessionId)
-            // verify required parameter 'updateSessionAllowDangerousRequest' is not null or undefined
-            assertParamExists('updateSessionAllowDangerous', 'updateSessionAllowDangerousRequest', updateSessionAllowDangerousRequest)
-            const localVarPath = `/api/sessions/{sessionId}/allow-dangerous`
-                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+        updateTalkAllowDangerous: async (talkId: string, updateTalkAllowDangerousRequest: UpdateTalkAllowDangerousRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'talkId' is not null or undefined
+            assertParamExists('updateTalkAllowDangerous', 'talkId', talkId)
+            // verify required parameter 'updateTalkAllowDangerousRequest' is not null or undefined
+            assertParamExists('updateTalkAllowDangerous', 'updateTalkAllowDangerousRequest', updateTalkAllowDangerousRequest)
+            const localVarPath = `/api/talks/{talkId}/allow-dangerous`
+                .replace(`{${"talkId"}}`, encodeURIComponent(String(talkId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1167,7 +1173,7 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(updateSessionAllowDangerousRequest, localVarRequestOptions, configuration)
+            localVarRequestOptions.data = serializeDataIfNeeded(updateTalkAllowDangerousRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1175,20 +1181,20 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             };
         },
         /**
-         * Update the title of an existing session
-         * @summary Update session title
-         * @param {string} sessionId Session ID
-         * @param {UpdateSessionTitleRequest} updateSessionTitleRequest 
+         * Update the title of an existing talk
+         * @summary Update talk title
+         * @param {string} talkId Talk ID
+         * @param {UpdateTalkTitleRequest} updateTalkTitleRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        updateSessionTitle: async (sessionId: string, updateSessionTitleRequest: UpdateSessionTitleRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'sessionId' is not null or undefined
-            assertParamExists('updateSessionTitle', 'sessionId', sessionId)
-            // verify required parameter 'updateSessionTitleRequest' is not null or undefined
-            assertParamExists('updateSessionTitle', 'updateSessionTitleRequest', updateSessionTitleRequest)
-            const localVarPath = `/api/sessions/{sessionId}/title`
-                .replace(`{${"sessionId"}}`, encodeURIComponent(String(sessionId)));
+        updateTalkTitle: async (talkId: string, updateTalkTitleRequest: UpdateTalkTitleRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'talkId' is not null or undefined
+            assertParamExists('updateTalkTitle', 'talkId', talkId)
+            // verify required parameter 'updateTalkTitleRequest' is not null or undefined
+            assertParamExists('updateTalkTitle', 'updateTalkTitleRequest', updateTalkTitleRequest)
+            const localVarPath = `/api/talks/{talkId}/title`
+                .replace(`{${"talkId"}}`, encodeURIComponent(String(talkId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1207,7 +1213,7 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(updateSessionTitleRequest, localVarRequestOptions, configuration)
+            localVarRequestOptions.data = serializeDataIfNeeded(updateTalkTitleRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1218,243 +1224,243 @@ export const SessionsApiAxiosParamCreator = function (configuration?: Configurat
 };
 
 /**
- * SessionsApi - functional programming interface
+ * TalksApi - functional programming interface
  * @export
  */
-export const SessionsApiFp = function(configuration?: Configuration) {
-    const localVarAxiosParamCreator = SessionsApiAxiosParamCreator(configuration)
+export const TalksApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = TalksApiAxiosParamCreator(configuration)
     return {
         /**
-         * Create a new Claude Code session with specified project settings
-         * @summary Create a new session
-         * @param {CreateSessionRequest} createSessionRequest 
+         * Create a new talk with specified project settings
+         * @summary Create a new talk
+         * @param {CreateTalkRequest} createTalkRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.createSession(createSessionRequest, options);
+        async createTalk(createTalkRequest: CreateTalkRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TalkResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createTalk(createTalkRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionsApi.createSession']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['TalksApi.createTalk']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Delete a session and all its conversation history
-         * @summary Delete a session
-         * @param {string} sessionId Session ID
+         * Delete a talk and all its conversation history
+         * @summary Delete a talk
+         * @param {string} talkId Talk ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async deleteSession(sessionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteSession(sessionId, options);
+        async deleteTalk(talkId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.deleteTalk(talkId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionsApi.deleteSession']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['TalksApi.deleteTalk']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Get detailed session information including conversation history
-         * @summary Get a specific session
-         * @param {string} sessionId Session ID
+         * Get detailed talk information including conversation history
+         * @summary Get a specific talk
+         * @param {string} talkId Talk ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getSession(sessionId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionDetailResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getSession(sessionId, options);
+        async getTalk(talkId: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TalkDetailResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getTalk(talkId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionsApi.getSession']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['TalksApi.getTalk']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Get a list of all sessions with metadata (excluding conversation history)
-         * @summary List all sessions
+         * Get a list of all talks with metadata (excluding conversation history)
+         * @summary List all talks
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async listSessions(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionListResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.listSessions(options);
+        async listTalks(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TalkListResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listTalks(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionsApi.listSessions']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['TalksApi.listTalks']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Update the dangerous operations permission flag for a specific session
-         * @summary Update session allow dangerous flag
-         * @param {string} sessionId Session ID
-         * @param {UpdateSessionAllowDangerousRequest} updateSessionAllowDangerousRequest 
+         * Update the dangerous operations permission flag for a specific talk
+         * @summary Update talk allow dangerous flag
+         * @param {string} talkId Talk ID
+         * @param {UpdateTalkAllowDangerousRequest} updateTalkAllowDangerousRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async updateSessionAllowDangerous(sessionId: string, updateSessionAllowDangerousRequest: UpdateSessionAllowDangerousRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.updateSessionAllowDangerous(sessionId, updateSessionAllowDangerousRequest, options);
+        async updateTalkAllowDangerous(talkId: string, updateTalkAllowDangerousRequest: UpdateTalkAllowDangerousRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TalkResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateTalkAllowDangerous(talkId, updateTalkAllowDangerousRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionsApi.updateSessionAllowDangerous']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['TalksApi.updateTalkAllowDangerous']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Update the title of an existing session
-         * @summary Update session title
-         * @param {string} sessionId Session ID
-         * @param {UpdateSessionTitleRequest} updateSessionTitleRequest 
+         * Update the title of an existing talk
+         * @summary Update talk title
+         * @param {string} talkId Talk ID
+         * @param {UpdateTalkTitleRequest} updateTalkTitleRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async updateSessionTitle(sessionId: string, updateSessionTitleRequest: UpdateSessionTitleRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.updateSessionTitle(sessionId, updateSessionTitleRequest, options);
+        async updateTalkTitle(talkId: string, updateTalkTitleRequest: UpdateTalkTitleRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TalkResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateTalkTitle(talkId, updateTalkTitleRequest, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['SessionsApi.updateSessionTitle']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['TalksApi.updateTalkTitle']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
 };
 
 /**
- * SessionsApi - factory interface
+ * TalksApi - factory interface
  * @export
  */
-export const SessionsApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
-    const localVarFp = SessionsApiFp(configuration)
+export const TalksApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = TalksApiFp(configuration)
     return {
         /**
-         * Create a new Claude Code session with specified project settings
-         * @summary Create a new session
-         * @param {CreateSessionRequest} createSessionRequest 
+         * Create a new talk with specified project settings
+         * @summary Create a new talk
+         * @param {CreateTalkRequest} createTalkRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
-            return localVarFp.createSession(createSessionRequest, options).then((request) => request(axios, basePath));
+        createTalk(createTalkRequest: CreateTalkRequest, options?: RawAxiosRequestConfig): AxiosPromise<TalkResponse> {
+            return localVarFp.createTalk(createTalkRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * Delete a session and all its conversation history
-         * @summary Delete a session
-         * @param {string} sessionId Session ID
+         * Delete a talk and all its conversation history
+         * @summary Delete a talk
+         * @param {string} talkId Talk ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        deleteSession(sessionId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
-            return localVarFp.deleteSession(sessionId, options).then((request) => request(axios, basePath));
+        deleteTalk(talkId: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.deleteTalk(talkId, options).then((request) => request(axios, basePath));
         },
         /**
-         * Get detailed session information including conversation history
-         * @summary Get a specific session
-         * @param {string} sessionId Session ID
+         * Get detailed talk information including conversation history
+         * @summary Get a specific talk
+         * @param {string} talkId Talk ID
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getSession(sessionId: string, options?: RawAxiosRequestConfig): AxiosPromise<SessionDetailResponse> {
-            return localVarFp.getSession(sessionId, options).then((request) => request(axios, basePath));
+        getTalk(talkId: string, options?: RawAxiosRequestConfig): AxiosPromise<TalkDetailResponse> {
+            return localVarFp.getTalk(talkId, options).then((request) => request(axios, basePath));
         },
         /**
-         * Get a list of all sessions with metadata (excluding conversation history)
-         * @summary List all sessions
+         * Get a list of all talks with metadata (excluding conversation history)
+         * @summary List all talks
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        listSessions(options?: RawAxiosRequestConfig): AxiosPromise<SessionListResponse> {
-            return localVarFp.listSessions(options).then((request) => request(axios, basePath));
+        listTalks(options?: RawAxiosRequestConfig): AxiosPromise<TalkListResponse> {
+            return localVarFp.listTalks(options).then((request) => request(axios, basePath));
         },
         /**
-         * Update the dangerous operations permission flag for a specific session
-         * @summary Update session allow dangerous flag
-         * @param {string} sessionId Session ID
-         * @param {UpdateSessionAllowDangerousRequest} updateSessionAllowDangerousRequest 
+         * Update the dangerous operations permission flag for a specific talk
+         * @summary Update talk allow dangerous flag
+         * @param {string} talkId Talk ID
+         * @param {UpdateTalkAllowDangerousRequest} updateTalkAllowDangerousRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        updateSessionAllowDangerous(sessionId: string, updateSessionAllowDangerousRequest: UpdateSessionAllowDangerousRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
-            return localVarFp.updateSessionAllowDangerous(sessionId, updateSessionAllowDangerousRequest, options).then((request) => request(axios, basePath));
+        updateTalkAllowDangerous(talkId: string, updateTalkAllowDangerousRequest: UpdateTalkAllowDangerousRequest, options?: RawAxiosRequestConfig): AxiosPromise<TalkResponse> {
+            return localVarFp.updateTalkAllowDangerous(talkId, updateTalkAllowDangerousRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * Update the title of an existing session
-         * @summary Update session title
-         * @param {string} sessionId Session ID
-         * @param {UpdateSessionTitleRequest} updateSessionTitleRequest 
+         * Update the title of an existing talk
+         * @summary Update talk title
+         * @param {string} talkId Talk ID
+         * @param {UpdateTalkTitleRequest} updateTalkTitleRequest 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        updateSessionTitle(sessionId: string, updateSessionTitleRequest: UpdateSessionTitleRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
-            return localVarFp.updateSessionTitle(sessionId, updateSessionTitleRequest, options).then((request) => request(axios, basePath));
+        updateTalkTitle(talkId: string, updateTalkTitleRequest: UpdateTalkTitleRequest, options?: RawAxiosRequestConfig): AxiosPromise<TalkResponse> {
+            return localVarFp.updateTalkTitle(talkId, updateTalkTitleRequest, options).then((request) => request(axios, basePath));
         },
     };
 };
 
 /**
- * SessionsApi - object-oriented interface
+ * TalksApi - object-oriented interface
  * @export
- * @class SessionsApi
+ * @class TalksApi
  * @extends {BaseAPI}
  */
-export class SessionsApi extends BaseAPI {
+export class TalksApi extends BaseAPI {
     /**
-     * Create a new Claude Code session with specified project settings
-     * @summary Create a new session
-     * @param {CreateSessionRequest} createSessionRequest 
+     * Create a new talk with specified project settings
+     * @summary Create a new talk
+     * @param {CreateTalkRequest} createTalkRequest 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof SessionsApi
+     * @memberof TalksApi
      */
-    public createSession(createSessionRequest: CreateSessionRequest, options?: RawAxiosRequestConfig) {
-        return SessionsApiFp(this.configuration).createSession(createSessionRequest, options).then((request) => request(this.axios, this.basePath));
+    public createTalk(createTalkRequest: CreateTalkRequest, options?: RawAxiosRequestConfig) {
+        return TalksApiFp(this.configuration).createTalk(createTalkRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * Delete a session and all its conversation history
-     * @summary Delete a session
-     * @param {string} sessionId Session ID
+     * Delete a talk and all its conversation history
+     * @summary Delete a talk
+     * @param {string} talkId Talk ID
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof SessionsApi
+     * @memberof TalksApi
      */
-    public deleteSession(sessionId: string, options?: RawAxiosRequestConfig) {
-        return SessionsApiFp(this.configuration).deleteSession(sessionId, options).then((request) => request(this.axios, this.basePath));
+    public deleteTalk(talkId: string, options?: RawAxiosRequestConfig) {
+        return TalksApiFp(this.configuration).deleteTalk(talkId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * Get detailed session information including conversation history
-     * @summary Get a specific session
-     * @param {string} sessionId Session ID
+     * Get detailed talk information including conversation history
+     * @summary Get a specific talk
+     * @param {string} talkId Talk ID
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof SessionsApi
+     * @memberof TalksApi
      */
-    public getSession(sessionId: string, options?: RawAxiosRequestConfig) {
-        return SessionsApiFp(this.configuration).getSession(sessionId, options).then((request) => request(this.axios, this.basePath));
+    public getTalk(talkId: string, options?: RawAxiosRequestConfig) {
+        return TalksApiFp(this.configuration).getTalk(talkId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * Get a list of all sessions with metadata (excluding conversation history)
-     * @summary List all sessions
+     * Get a list of all talks with metadata (excluding conversation history)
+     * @summary List all talks
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof SessionsApi
+     * @memberof TalksApi
      */
-    public listSessions(options?: RawAxiosRequestConfig) {
-        return SessionsApiFp(this.configuration).listSessions(options).then((request) => request(this.axios, this.basePath));
+    public listTalks(options?: RawAxiosRequestConfig) {
+        return TalksApiFp(this.configuration).listTalks(options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * Update the dangerous operations permission flag for a specific session
-     * @summary Update session allow dangerous flag
-     * @param {string} sessionId Session ID
-     * @param {UpdateSessionAllowDangerousRequest} updateSessionAllowDangerousRequest 
+     * Update the dangerous operations permission flag for a specific talk
+     * @summary Update talk allow dangerous flag
+     * @param {string} talkId Talk ID
+     * @param {UpdateTalkAllowDangerousRequest} updateTalkAllowDangerousRequest 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof SessionsApi
+     * @memberof TalksApi
      */
-    public updateSessionAllowDangerous(sessionId: string, updateSessionAllowDangerousRequest: UpdateSessionAllowDangerousRequest, options?: RawAxiosRequestConfig) {
-        return SessionsApiFp(this.configuration).updateSessionAllowDangerous(sessionId, updateSessionAllowDangerousRequest, options).then((request) => request(this.axios, this.basePath));
+    public updateTalkAllowDangerous(talkId: string, updateTalkAllowDangerousRequest: UpdateTalkAllowDangerousRequest, options?: RawAxiosRequestConfig) {
+        return TalksApiFp(this.configuration).updateTalkAllowDangerous(talkId, updateTalkAllowDangerousRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * Update the title of an existing session
-     * @summary Update session title
-     * @param {string} sessionId Session ID
-     * @param {UpdateSessionTitleRequest} updateSessionTitleRequest 
+     * Update the title of an existing talk
+     * @summary Update talk title
+     * @param {string} talkId Talk ID
+     * @param {UpdateTalkTitleRequest} updateTalkTitleRequest 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
-     * @memberof SessionsApi
+     * @memberof TalksApi
      */
-    public updateSessionTitle(sessionId: string, updateSessionTitleRequest: UpdateSessionTitleRequest, options?: RawAxiosRequestConfig) {
-        return SessionsApiFp(this.configuration).updateSessionTitle(sessionId, updateSessionTitleRequest, options).then((request) => request(this.axios, this.basePath));
+    public updateTalkTitle(talkId: string, updateTalkTitleRequest: UpdateTalkTitleRequest, options?: RawAxiosRequestConfig) {
+        return TalksApiFp(this.configuration).updateTalkTitle(talkId, updateTalkTitleRequest, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

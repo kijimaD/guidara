@@ -22,24 +22,24 @@ type ServerInterface interface {
 	// Get async job status
 	// (GET /api/claude/status/{jobId})
 	ClaudeJobStatus(c *gin.Context, jobId string)
-	// List all sessions
-	// (GET /api/sessions)
-	ListSessions(c *gin.Context)
-	// Create a new session
-	// (POST /api/sessions)
-	CreateSession(c *gin.Context)
-	// Delete a session
-	// (DELETE /api/sessions/{sessionId})
-	DeleteSession(c *gin.Context, sessionId string)
-	// Get a specific session
-	// (GET /api/sessions/{sessionId})
-	GetSession(c *gin.Context, sessionId string)
-	// Update session allow dangerous flag
-	// (PATCH /api/sessions/{sessionId}/allow-dangerous)
-	UpdateSessionAllowDangerous(c *gin.Context, sessionId string)
-	// Update session title
-	// (PATCH /api/sessions/{sessionId}/title)
-	UpdateSessionTitle(c *gin.Context, sessionId string)
+	// List all talks
+	// (GET /api/talks)
+	ListTalks(c *gin.Context)
+	// Create a new talk
+	// (POST /api/talks)
+	CreateTalk(c *gin.Context)
+	// Delete a talk
+	// (DELETE /api/talks/{talkId})
+	DeleteTalk(c *gin.Context, talkId string)
+	// Get a specific talk
+	// (GET /api/talks/{talkId})
+	GetTalk(c *gin.Context, talkId string)
+	// Update talk allow dangerous flag
+	// (PATCH /api/talks/{talkId}/allow-dangerous)
+	UpdateTalkAllowDangerous(c *gin.Context, talkId string)
+	// Update talk title
+	// (PATCH /api/talks/{talkId}/title)
+	UpdateTalkTitle(c *gin.Context, talkId string)
 	// Health check endpoint
 	// (GET /health)
 	HealthCheck(c *gin.Context)
@@ -115,8 +115,8 @@ func (siw *ServerInterfaceWrapper) ClaudeJobStatus(c *gin.Context) {
 	siw.Handler.ClaudeJobStatus(c, jobId)
 }
 
-// ListSessions operation middleware
-func (siw *ServerInterfaceWrapper) ListSessions(c *gin.Context) {
+// ListTalks operation middleware
+func (siw *ServerInterfaceWrapper) ListTalks(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -125,11 +125,11 @@ func (siw *ServerInterfaceWrapper) ListSessions(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ListSessions(c)
+	siw.Handler.ListTalks(c)
 }
 
-// CreateSession operation middleware
-func (siw *ServerInterfaceWrapper) CreateSession(c *gin.Context) {
+// CreateTalk operation middleware
+func (siw *ServerInterfaceWrapper) CreateTalk(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -138,20 +138,20 @@ func (siw *ServerInterfaceWrapper) CreateSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.CreateSession(c)
+	siw.Handler.CreateTalk(c)
 }
 
-// DeleteSession operation middleware
-func (siw *ServerInterfaceWrapper) DeleteSession(c *gin.Context) {
+// DeleteTalk operation middleware
+func (siw *ServerInterfaceWrapper) DeleteTalk(c *gin.Context) {
 
 	var err error
 
-	// ------------- Path parameter "sessionId" -------------
-	var sessionId string
+	// ------------- Path parameter "talkId" -------------
+	var talkId string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "talkId", c.Param("talkId"), &talkId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter talkId: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -162,20 +162,20 @@ func (siw *ServerInterfaceWrapper) DeleteSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.DeleteSession(c, sessionId)
+	siw.Handler.DeleteTalk(c, talkId)
 }
 
-// GetSession operation middleware
-func (siw *ServerInterfaceWrapper) GetSession(c *gin.Context) {
+// GetTalk operation middleware
+func (siw *ServerInterfaceWrapper) GetTalk(c *gin.Context) {
 
 	var err error
 
-	// ------------- Path parameter "sessionId" -------------
-	var sessionId string
+	// ------------- Path parameter "talkId" -------------
+	var talkId string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "talkId", c.Param("talkId"), &talkId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter talkId: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -186,20 +186,20 @@ func (siw *ServerInterfaceWrapper) GetSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetSession(c, sessionId)
+	siw.Handler.GetTalk(c, talkId)
 }
 
-// UpdateSessionAllowDangerous operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSessionAllowDangerous(c *gin.Context) {
+// UpdateTalkAllowDangerous operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTalkAllowDangerous(c *gin.Context) {
 
 	var err error
 
-	// ------------- Path parameter "sessionId" -------------
-	var sessionId string
+	// ------------- Path parameter "talkId" -------------
+	var talkId string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "talkId", c.Param("talkId"), &talkId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter talkId: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -210,20 +210,20 @@ func (siw *ServerInterfaceWrapper) UpdateSessionAllowDangerous(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.UpdateSessionAllowDangerous(c, sessionId)
+	siw.Handler.UpdateTalkAllowDangerous(c, talkId)
 }
 
-// UpdateSessionTitle operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSessionTitle(c *gin.Context) {
+// UpdateTalkTitle operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTalkTitle(c *gin.Context) {
 
 	var err error
 
-	// ------------- Path parameter "sessionId" -------------
-	var sessionId string
+	// ------------- Path parameter "talkId" -------------
+	var talkId string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", c.Param("sessionId"), &sessionId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "talkId", c.Param("talkId"), &talkId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sessionId: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter talkId: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -234,7 +234,7 @@ func (siw *ServerInterfaceWrapper) UpdateSessionTitle(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.UpdateSessionTitle(c, sessionId)
+	siw.Handler.UpdateTalkTitle(c, talkId)
 }
 
 // HealthCheck operation middleware
@@ -280,11 +280,11 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/claude/query", wrapper.ClaudeQueryAsync)
 	router.GET(options.BaseURL+"/api/claude/result/:jobId", wrapper.ClaudeJobResult)
 	router.GET(options.BaseURL+"/api/claude/status/:jobId", wrapper.ClaudeJobStatus)
-	router.GET(options.BaseURL+"/api/sessions", wrapper.ListSessions)
-	router.POST(options.BaseURL+"/api/sessions", wrapper.CreateSession)
-	router.DELETE(options.BaseURL+"/api/sessions/:sessionId", wrapper.DeleteSession)
-	router.GET(options.BaseURL+"/api/sessions/:sessionId", wrapper.GetSession)
-	router.PATCH(options.BaseURL+"/api/sessions/:sessionId/allow-dangerous", wrapper.UpdateSessionAllowDangerous)
-	router.PATCH(options.BaseURL+"/api/sessions/:sessionId/title", wrapper.UpdateSessionTitle)
+	router.GET(options.BaseURL+"/api/talks", wrapper.ListTalks)
+	router.POST(options.BaseURL+"/api/talks", wrapper.CreateTalk)
+	router.DELETE(options.BaseURL+"/api/talks/:talkId", wrapper.DeleteTalk)
+	router.GET(options.BaseURL+"/api/talks/:talkId", wrapper.GetTalk)
+	router.PATCH(options.BaseURL+"/api/talks/:talkId/allow-dangerous", wrapper.UpdateTalkAllowDangerous)
+	router.PATCH(options.BaseURL+"/api/talks/:talkId/title", wrapper.UpdateTalkTitle)
 	router.GET(options.BaseURL+"/health", wrapper.HealthCheck)
 }

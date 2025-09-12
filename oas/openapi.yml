@@ -32,26 +32,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
 
-  /api/sessions:
+  /api/talks:
     post:
-      summary: Create a new session
-      description: Create a new Claude Code session with specified project settings
-      operationId: createSession
+      summary: Create a new talk
+      description: Create a new talk with specified project settings
+      operationId: createTalk
       tags:
-        - Sessions
+        - Talks
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateSessionRequest'
+              $ref: '#/components/schemas/CreateTalkRequest'
       responses:
         '201':
-          description: Session created successfully
+          description: Talk created successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionResponse'
+                $ref: '#/components/schemas/TalkResponse'
         '400':
           description: Bad request
           content:
@@ -65,18 +65,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
     get:
-      summary: List all sessions
-      description: Get a list of all sessions with metadata (excluding conversation history)
-      operationId: listSessions
+      summary: List all talks
+      description: Get a list of all talks with metadata (excluding conversation history)
+      operationId: listTalks
       tags:
-        - Sessions
+        - Talks
       responses:
         '200':
-          description: Sessions retrieved successfully
+          description: Talks retrieved successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionListResponse'
+                $ref: '#/components/schemas/TalkListResponse'
         '500':
           description: Internal server error
           content:
@@ -84,31 +84,31 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
 
-  /api/sessions/{sessionId}:
+  /api/talks/{talkId}:
     get:
-      summary: Get a specific session
-      description: Get detailed session information including conversation history
-      operationId: getSession
+      summary: Get a specific talk
+      description: Get detailed talk information including conversation history
+      operationId: getTalk
       tags:
-        - Sessions
+        - Talks
       parameters:
         - in: path
-          name: sessionId
+          name: talkId
           required: true
           schema:
             type: string
             pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-          description: Session ID
+          description: Talk ID
           example: "550e8400-e29b-41d4-a716-446655440000"
       responses:
         '200':
-          description: Session retrieved successfully
+          description: Talk retrieved successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionDetailResponse'
+                $ref: '#/components/schemas/TalkDetailResponse'
         '404':
-          description: Session not found
+          description: Talk not found
           content:
             application/json:
               schema:
@@ -120,25 +120,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
     delete:
-      summary: Delete a session
-      description: Delete a session and all its conversation history
-      operationId: deleteSession
+      summary: Delete a talk
+      description: Delete a talk and all its conversation history
+      operationId: deleteTalk
       tags:
-        - Sessions
+        - Talks
       parameters:
         - in: path
-          name: sessionId
+          name: talkId
           required: true
           schema:
             type: string
             pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-          description: Session ID
+          description: Talk ID
           example: "550e8400-e29b-41d4-a716-446655440000"
       responses:
         '204':
-          description: Session deleted successfully
+          description: Talk deleted successfully
         '404':
-          description: Session not found
+          description: Talk not found
           content:
             application/json:
               schema:
@@ -257,35 +257,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
 
-  /api/sessions/{sessionId}/title:
+  /api/talks/{talkId}/title:
     patch:
-      summary: Update session title
-      description: Update the title of an existing session
-      operationId: updateSessionTitle
+      summary: Update talk title
+      description: Update the title of an existing talk
+      operationId: updateTalkTitle
       tags:
-        - Sessions
+        - Talks
       parameters:
         - in: path
-          name: sessionId
+          name: talkId
           required: true
           schema:
             type: string
             pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-          description: Session ID
+          description: Talk ID
           example: "550e8400-e29b-41d4-a716-446655440000"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateSessionTitleRequest'
+              $ref: '#/components/schemas/UpdateTalkTitleRequest'
       responses:
         '200':
-          description: Session title updated successfully
+          description: Talk title updated successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionResponse'
+                $ref: '#/components/schemas/TalkResponse'
         '400':
           description: Bad request
           content:
@@ -293,7 +293,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '404':
-          description: Session not found
+          description: Talk not found
           content:
             application/json:
               schema:
@@ -305,35 +305,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
 
-  /api/sessions/{sessionId}/allow-dangerous:
+  /api/talks/{talkId}/allow-dangerous:
     patch:
-      summary: Update session allow dangerous flag
-      description: Update the dangerous operations permission flag for a specific session
-      operationId: updateSessionAllowDangerous
+      summary: Update talk allow dangerous flag
+      description: Update the dangerous operations permission flag for a specific talk
+      operationId: updateTalkAllowDangerous
       tags:
-        - Sessions
+        - Talks
       parameters:
         - in: path
-          name: sessionId
+          name: talkId
           required: true
           schema:
             type: string
             pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-          description: Session ID
+          description: Talk ID
           example: "550e8400-e29b-41d4-a716-446655440000"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateSessionAllowDangerousRequest'
+              $ref: '#/components/schemas/UpdateTalkAllowDangerousRequest'
       responses:
         '200':
-          description: Session allow dangerous flag updated successfully
+          description: Talk allow dangerous flag updated successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionResponse'
+                $ref: '#/components/schemas/TalkResponse'
         '400':
           description: Bad request
           content:
@@ -341,7 +341,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '404':
-          description: Session not found
+          description: Talk not found
           content:
             application/json:
               schema:
@@ -368,9 +368,9 @@ components:
           type: string
           description: Working directory path (must be absolute)
           example: "/path/to/working/directory"
-        sessionId:
+        talkId:
           type: string
-          description: Optional session ID for stateful conversation
+          description: Optional talk ID for stateful conversation
           pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
           example: "550e8400-e29b-41d4-a716-446655440000"
         continue:
@@ -429,7 +429,7 @@ components:
           example: "I'll create a simple hello.go file for you."
         session_id:
           type: string
-          description: Session ID for conversation continuation
+          description: Talk ID for conversation continuation
           example: "550e8400-e29b-41d4-a716-446655440000"
         usage:
           type: object
@@ -504,12 +504,12 @@ components:
           description: Additional error details
           additionalProperties: true
 
-    CreateSessionRequest:
+    CreateTalkRequest:
       type: object
       properties:
         projectName:
           type: string
-          description: Optional project name for the session
+          description: Optional project name for the talk
           example: "MyProject"
         workingDir:
           type: string
@@ -517,7 +517,7 @@ components:
           default: "/tmp"
           example: "/home/user/project"
 
-    SessionResponse:
+    TalkResponse:
       type: object
       required:
         - id
@@ -527,7 +527,7 @@ components:
       properties:
         id:
           type: string
-          description: Unique session identifier (UUID v4)
+          description: Unique talk identifier (UUID v4)
           pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
           example: "550e8400-e29b-41d4-a716-446655440000"
         projectName:
@@ -541,7 +541,7 @@ components:
         createdAt:
           type: string
           format: date-time
-          description: Session creation timestamp
+          description: Talk creation timestamp
           example: "2023-12-01T10:00:00Z"
         lastActivity:
           type: string
@@ -558,18 +558,18 @@ components:
           default: false
           example: false
 
-    SessionListResponse:
+    TalkListResponse:
       type: object
       required:
         - sessions
       properties:
-        sessions:
+        talks:
           type: array
-          description: List of session metadata
+          description: List of talk metadata
           items:
-            $ref: '#/components/schemas/SessionMetadata'
+            $ref: '#/components/schemas/TalkMetadata'
 
-    SessionMetadata:
+    TalkMetadata:
       type: object
       required:
         - id
@@ -581,12 +581,16 @@ components:
       properties:
         id:
           type: string
-          description: Unique session identifier (UUID v4)
+          description: Unique talk identifier (UUID v4)
           pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
           example: "550e8400-e29b-41d4-a716-446655440000"
+        claudeCodeSessionId:
+          type: string
+          description: Associated Claude Code session identifier
+          example: "claude-session-123"
         title:
           type: string
-          description: Session title/project name
+          description: Talk title/project name
           example: "MyProject"
         workingDir:
           type: string
@@ -595,7 +599,7 @@ components:
         createdAt:
           type: string
           format: date-time
-          description: Session creation timestamp
+          description: Talk creation timestamp
           example: "2023-12-01T10:00:00Z"
         lastActivity:
           type: string
@@ -608,10 +612,10 @@ components:
           example: 5
         fileSize:
           type: integer
-          description: Session file size in bytes
+          description: Talk file size in bytes
           example: 1024
 
-    SessionDetailResponse:
+    TalkDetailResponse:
       type: object
       required:
         - id
@@ -623,12 +627,12 @@ components:
       properties:
         id:
           type: string
-          description: Unique session identifier (UUID v4)
+          description: Unique talk identifier (UUID v4)
           pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
           example: "550e8400-e29b-41d4-a716-446655440000"
         title:
           type: string
-          description: Session title/project name
+          description: Talk title/project name
           example: "MyProject"
         workingDir:
           type: string
@@ -637,7 +641,7 @@ components:
         createdAt:
           type: string
           format: date-time
-          description: Session creation timestamp
+          description: Talk creation timestamp
           example: "2023-12-01T10:00:00Z"
         lastActivity:
           type: string
@@ -698,19 +702,19 @@ components:
           description: Error message if turn failed
           example: "Command failed"
 
-    UpdateSessionTitleRequest:
+    UpdateTalkTitleRequest:
       type: object
       required:
         - title
       properties:
         title:
           type: string
-          description: New title for the session
+          description: New title for the talk
           minLength: 1
           maxLength: 255
           example: "My Project Session"
 
-    UpdateSessionAllowDangerousRequest:
+    UpdateTalkAllowDangerousRequest:
       type: object
       required:
         - allowDangerous
@@ -741,9 +745,9 @@ components:
           format: date-time
           description: Job creation timestamp
           example: "2023-12-01T10:00:00Z"
-        sessionId:
+        talkId:
           type: string
-          description: Session ID if applicable
+          description: Talk ID if applicable
           example: "550e8400-e29b-41d4-a716-446655440000"
 
     JobStatusResponse:
@@ -777,9 +781,9 @@ components:
           format: date-time
           description: Job completion timestamp (if completed)
           example: "2023-12-01T10:01:30Z"
-        sessionId:
+        talkId:
           type: string
-          description: Session ID if applicable
+          description: Talk ID if applicable
           example: "550e8400-e29b-41d4-a716-446655440000"
         progress:
           type: object
@@ -807,11 +811,11 @@ components:
         prompt: "What is 2 + 2?"
         outputFormat: "json"
     
-    SessionQuery:
-      summary: Query with session continuation
+    TalkQuery:
+      summary: Query with talk continuation
       value:
         prompt: "What did we just calculate?"
-        sessionId: "550e8400-e29b-41d4-a716-446655440000"
+        talkId: "550e8400-e29b-41d4-a716-446655440000"
         outputFormat: "json"
     
     WorkingDirQuery:
@@ -856,5 +860,7 @@ components:
 tags:
   - name: Health
     description: Health check operations
+  - name: Talks
+    description: Talk operations
   - name: Claude
     description: Claude Code query operations

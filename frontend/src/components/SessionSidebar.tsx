@@ -24,14 +24,14 @@ import {
   Checkbox,
 } from "@chakra-ui/react";
 import { FiPlus, FiTrash2, FiFolder, FiSettings } from "react-icons/fi";
-import { useSession } from "../contexts/SessionContext";
-import { getSessionDisplayTitle } from "../utils/sessionUtils";
+import { useTalk } from "../contexts/TalkContext";
+import { getTalkDisplayTitle } from "../utils/talkUtils";
 import DirectorySelector from "./DirectorySelector";
 
 interface SessionSidebarProps {
-  currentSessionId?: string;
-  onSessionSelect: (sessionId: string) => void;
-  onNewSession: () => void;
+  currentTalkId?: string;
+  onTalkSelect: (talkId: string) => void;
+  onNewTalk: () => void;
   workingDir: string;
   projectName: string;
   onProjectNameChange: (name: string) => void;
@@ -40,9 +40,9 @@ interface SessionSidebarProps {
 }
 
 const SessionSidebar: React.FC<SessionSidebarProps> = ({
-  currentSessionId,
-  onSessionSelect,
-  onNewSession,
+  currentTalkId,
+  onTalkSelect,
+  onNewTalk,
   workingDir,
   projectName,
   onProjectNameChange,
@@ -50,12 +50,12 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
   isMobile = false,
 }) => {
   const {
-    sessions,
-    deleteSession,
-    isSessionLoading,
-    currentSession,
-    updateSessionAllowDangerous,
-  } = useSession();
+    talks,
+    deleteTalk,
+    isTalkLoading,
+    currentTalk,
+    updateTalkAllowDangerous,
+  } = useTalk();
   const {
     isOpen: isSettingsOpen,
     onOpen: onSettingsOpen,
@@ -67,15 +67,15 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
   // 危険な操作を許可するチェックボックスの変更ハンドラー
   const handleDangerousChange = useCallback(
     async (checked: boolean) => {
-      if (currentSession) {
+      if (currentTalk) {
         try {
-          await updateSessionAllowDangerous(currentSession.id, checked);
+          await updateTalkAllowDangerous(currentTalk.id, checked);
         } catch (error) {
-          console.error("Failed to update session allow dangerous:", error);
+          console.error("Failed to update talk allow dangerous:", error);
         }
       }
     },
-    [currentSession, updateSessionAllowDangerous],
+    [currentTalk, updateTalkAllowDangerous],
   );
 
   const formatDate = (date: Date): string => {
@@ -87,18 +87,18 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
     });
   };
 
-  const handleDeleteSession = (sessionId: string) => {
-    deleteSession(sessionId);
+  const handleDeleteTalk = (talkId: string) => {
+    deleteTalk(talkId);
     setDeleteConfirmId(null);
 
-    // If the deleted session was the current one, clear the selection
-    if (currentSessionId === sessionId) {
-      // Don't automatically select another session, let user choose
+    // If the deleted talk was the current one, clear the selection
+    if (currentTalkId === talkId) {
+      // Don't automatically select another talk, let user choose
     }
   };
 
-  // Sort sessions by last activity (most recent first)
-  const sortedSessions = [...sessions].sort(
+  // Sort talks by last activity (most recent first)
+  const sortedTalks = [...talks].sort(
     (a, b) =>
       new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime(),
   );
@@ -130,7 +130,7 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                   leftIcon={<FiPlus />}
                   size="sm"
                   colorScheme="blue"
-                  onClick={onNewSession}
+                  onClick={onNewTalk}
                 >
                   New
                 </Button>
@@ -140,34 +140,34 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
 
           {/* Session List */}
           <VStack align="stretch" px={2}>
-            {sortedSessions.length === 0 ? (
+            {sortedTalks.length === 0 ? (
               <Box textAlign="center">
                 <Text color="gray.500" fontSize="sm">
-                  No sessions yet
+                  No talks yet
                 </Text>
                 <Text color="gray.400" fontSize="xs" mt={1}>
                   Click "New" to start a conversation
                 </Text>
               </Box>
             ) : (
-              sortedSessions.map((session) => (
+              sortedTalks.map((talk) => (
                 <Box
-                  key={session.id}
+                  key={talk.id}
                   p={3}
                   rounded="md"
                   cursor="pointer"
-                  bg={currentSessionId === session.id ? "blue.50" : "white"}
+                  bg={currentTalkId === talk.id ? "blue.50" : "white"}
                   border="1px"
                   borderColor={
-                    currentSessionId === session.id ? "blue.200" : "gray.200"
+                    currentTalkId === talk.id ? "blue.200" : "gray.200"
                   }
                   _hover={{
                     bg:
-                      currentSessionId === session.id ? "blue.100" : "gray.50",
+                      currentTalkId === talk.id ? "blue.100" : "gray.50",
                     borderColor:
-                      currentSessionId === session.id ? "blue.300" : "gray.300",
+                      currentTalkId === talk.id ? "blue.300" : "gray.300",
                   }}
-                  onClick={() => onSessionSelect(session.id)}
+                  onClick={() => onTalkSelect(talk.id)}
                   position="relative"
                   role="group"
                 >
@@ -179,16 +179,16 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                         noOfLines={2}
                         color="gray.800"
                       >
-                        {getSessionDisplayTitle(
-                          session.title,
-                          session.workingDir,
+                        {getTalkDisplayTitle(
+                          talk.title,
+                          talk.workingDir,
                         )}
                       </Text>
 
                       <HStack spacing={2} fontSize="xs" color="gray.500">
                         <FiFolder />
                         <Text noOfLines={1} fontFamily="mono" flex="1">
-                          {session.workingDir}
+                          {talk.workingDir}
                         </Text>
                       </HStack>
 
@@ -197,15 +197,15 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                         fontSize="xs"
                         color="gray.500"
                       >
-                        <Text>{session.totalTurns} turns</Text>
+                        <Text>{talk.totalTurns} turns</Text>
                         <Text color="gray.400">
-                          {formatDate(session.lastActivity)}
+                          {formatDate(talk.lastActivity)}
                         </Text>
                       </HStack>
                     </VStack>
 
                     <IconButton
-                      aria-label="Delete session"
+                      aria-label="Delete talk"
                       icon={<FiTrash2 />}
                       size="xs"
                       variant="ghost"
@@ -214,13 +214,13 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                       _groupHover={{ opacity: 1 }}
                       onClick={(e) => {
                         e.stopPropagation();
-                        setDeleteConfirmId(session.id);
+                        setDeleteConfirmId(talk.id);
                       }}
                     />
                   </Flex>
 
                   {/* Status badge - only show when processing */}
-                  {isSessionLoading(session.id) && (
+                  {isTalkLoading(talk.id) && (
                     <Badge
                       position="absolute"
                       top="2px"
@@ -247,7 +247,7 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
       <Modal isOpen={isSettingsOpen} onClose={onSettingsClose}>
         <ModalOverlay />
         <ModalContent>
-          <ModalHeader>Session Settings</ModalHeader>
+          <ModalHeader>Talk Settings</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
             <VStack spacing={4} align="stretch">
@@ -305,21 +305,21 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
 
               {/* 危険な操作チェックボックス */}
               <FormControl>
-                <FormLabel fontSize="sm">セッション設定</FormLabel>
+                <FormLabel fontSize="sm">トーク設定</FormLabel>
                 <Checkbox
-                  isChecked={currentSession?.allowDangerous || false}
+                  isChecked={currentTalk?.allowDangerous || false}
                   onChange={(e) => handleDangerousChange(e.target.checked)}
                   colorScheme="red"
                   size="sm"
-                  isDisabled={!currentSession}
+                  isDisabled={!currentTalk}
                 >
                   <Text fontSize="sm" color="red.600" fontWeight="medium">
                     危険な操作を許可する
                   </Text>
                 </Checkbox>
-                {!currentSession && (
+                {!currentTalk && (
                   <Text fontSize="xs" color="gray.500" mt={1}>
-                    セッションを選択してください
+                    トークを選択してください
                   </Text>
                 )}
               </FormControl>
@@ -340,7 +340,7 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
                   fontSize="xs"
                   color="blue.700"
                 >
-                  <Text>• Project name is used as default session title</Text>
+                  <Text>• Project name is used as default talk title</Text>
                   <Text>• Working directory determines where commands run</Text>
                   <Text>
                     • Use "Browse" to select from available directories
@@ -369,11 +369,11 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
       >
         <ModalOverlay />
         <ModalContent>
-          <ModalHeader>Delete Session</ModalHeader>
+          <ModalHeader>Delete Talk</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
             <Text>
-              Are you sure you want to delete this session? This action cannot
+              Are you sure you want to delete this talk? This action cannot
               be undone.
             </Text>
           </ModalBody>
@@ -388,7 +388,7 @@ const SessionSidebar: React.FC<SessionSidebarProps> = ({
             <Button
               colorScheme="red"
               onClick={() =>
-                deleteConfirmId && handleDeleteSession(deleteConfirmId)
+                deleteConfirmId && handleDeleteTalk(deleteConfirmId)
               }
             >
               Delete

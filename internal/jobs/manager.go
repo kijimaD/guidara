@@ -9,7 +9,7 @@ import (
 
 	"guidara/internal/claude"
 	"guidara/internal/logger"
-	"guidara/internal/session"
+	"guidara/internal/talk"
 )
 
 // JobStatus represents the current status of a job
@@ -51,7 +51,7 @@ type Progress struct {
 // Manager manages async job execution
 type Manager struct {
 	claudeAPI      claude.APIExecutorInterface
-	sessionStorage *session.Storage
+	sessionStorage *talk.Storage
 	jobs           map[string]*Job
 	mutex          sync.RWMutex
 	// ジョブの自動クリーンアップ（完了から1時間後）
@@ -60,7 +60,7 @@ type Manager struct {
 }
 
 // NewManager creates a new job manager
-func NewManager(claudeAPI claude.APIExecutorInterface, sessionStorage *session.Storage) *Manager {
+func NewManager(claudeAPI claude.APIExecutorInterface, sessionStorage *talk.Storage) *Manager {
 	manager := &Manager{
 		claudeAPI:       claudeAPI,
 		sessionStorage:  sessionStorage,
@@ -180,6 +180,10 @@ func (m *Manager) executeJob(job *Job) {
 	job.StartedAt = &now
 	m.mutex.Unlock()
 
+	// デバッグ: リクエスト内容を確認
+	fmt.Printf("[DEBUG] Job %s - GuidaraSessionID: %s, ClaudeSessionID: %s\n",
+		job.ID, job.Request.GuidaraSessionID, job.Request.SessionID)
+
 	// Claude Code APIを実行
 	result, err := m.claudeAPI.Execute(job.ctx, job.Request)
 
@@ -219,6 +223,22 @@ func (m *Manager) executeJob(job *Job) {
 			success = false
 			errorMsg = result.Error
 		}
+
+		// Claude CodeのセッションIDを保存 (GuidaraセッションIDがある場合)
+		if job.Request.GuidaraSessionID != "" && result.SessionID != "" &&
+			result.SessionID != job.Request.GuidaraSessionID && m.sessionStorage != nil {
+			// Guidaraセッションを取得
+			if session, err := m.sessionStorage.LoadSession(job.Request.GuidaraSessionID); err == nil {
+				// Claude Code セッションIDが未設定または異なる場合は更新
+				if session.ClaudeCodeSessionID == nil || *session.ClaudeCodeSessionID != result.SessionID {
+					session.ClaudeCodeSessionID = &result.SessionID
+					if updateErr := m.sessionStorage.SaveSession(session); updateErr != nil {
+						// ログに記録するが、ジョブの成功は維持
+						fmt.Printf("Warning: Claude Code セッションID保存失敗: %v\n", updateErr)
+					}
+				}
+			}
+		}
 	}
 
 	// ジョブ完了をログに記録
@@ -257,10 +277,10 @@ func (m *Manager) executeJob(job *Job) {
 			if !m.sessionStorage.SessionExists(job.SessionID) {
 				// セッションが存在しない場合は新規作成
 				now := time.Now()
-				newSession := &session.Session{
+				newSession := &talk.Session{
 					ID:                  job.SessionID,
 					WorkingDir:          job.Request.WorkingDir,
-					ConversationHistory: []session.ConversationTurn{},
+					ConversationHistory: []talk.ConversationTurn{},
 					CreatedAt:           now,
 					LastActivity:        now,
 					TotalTurns:          0,
@@ -272,7 +292,7 @@ func (m *Manager) executeJob(job *Job) {
 			}
 
 			// 会話ターンを作成
-			turn := session.ConversationTurn{
+			turn := talk.ConversationTurn{
 				ID:         fmt.Sprintf("turn-%s", job.ID),
 				Prompt:     job.Request.Prompt,
 				Response:   result.Result,

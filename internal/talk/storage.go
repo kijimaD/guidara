@@ -1,22 +1,22 @@
-// Package session セッション管理とファイルストレージを提供する
+// Package talk トーク管理とファイルストレージを提供する
 //
 // このパッケージは以下の責務を持つ:
-// - セッションIDごとのファイルベース永続化
-// - セッションメタデータと会話履歴の管理
-// - 複数セッションの並行アクセス制御
+// - トークIDごとのファイルベース永続化
+// - トークメタデータと会話履歴の管理
+// - 複数トークの並行アクセス制御
 // - ファイルベースのCRUD操作
 //
 // 使い分け:
 // - フロントエンドのlocalStorageの代替
-// - サーバーサイドでのセッション永続化
-// - 複数プロセス間でのセッション共有
+// - サーバーサイドでのトーク永続化
+// - 複数プロセス間でのトーク共有
 //
 // 仕様:
-// - セッションIDごとに個別ファイルで保存
+// - トークIDごとに個別ファイルで保存
 // - JSON形式でのデータ保存
 // - ファイルロックによる排他制御
 // - エラーハンドリングとリカバリ機能
-package session
+package talk
 
 import (
 	"encoding/json"
@@ -31,6 +31,7 @@ import (
 // Session セッションの基本情報と会話履歴を保持する構造体
 type Session struct {
 	ID                  string             `json:"id"`
+	ClaudeCodeSessionID *string            `json:"claudeCodeSessionId,omitempty"` // Claude Codeの実際のセッションID
 	Title               *string            `json:"title,omitempty"`
 	WorkingDir          string             `json:"workingDir"`
 	ConversationHistory []ConversationTurn `json:"conversationHistory"`
@@ -175,13 +176,14 @@ func (s *Storage) ListSessions() ([]*Metadata, error) {
 		}
 
 		metadata := &Metadata{
-			ID:           session.ID,
-			Title:        session.Title,
-			WorkingDir:   session.WorkingDir,
-			CreatedAt:    session.CreatedAt,
-			LastActivity: session.LastActivity,
-			TotalTurns:   session.TotalTurns,
-			FileSize:     fileInfo.Size(),
+			ID:                  session.ID,
+			ClaudeCodeSessionID: session.ClaudeCodeSessionID,
+			Title:               session.Title,
+			WorkingDir:          session.WorkingDir,
+			CreatedAt:           session.CreatedAt,
+			LastActivity:        session.LastActivity,
+			TotalTurns:          session.TotalTurns,
+			FileSize:            fileInfo.Size(),
 		}
 		sessions = append(sessions, metadata)
 	}
@@ -196,13 +198,14 @@ func (s *Storage) ListSessions() ([]*Metadata, error) {
 
 // Metadata セッションのメタデータ情報
 type Metadata struct {
-	ID           string    `json:"id"`
-	Title        *string   `json:"title,omitempty"`
-	WorkingDir   string    `json:"workingDir"`
-	CreatedAt    time.Time `json:"createdAt"`
-	LastActivity time.Time `json:"lastActivity"`
-	TotalTurns   int       `json:"totalTurns"`
-	FileSize     int64     `json:"fileSize"`
+	ID                  string    `json:"id"`
+	ClaudeCodeSessionID *string   `json:"claudeCodeSessionId,omitempty"`
+	Title               *string   `json:"title,omitempty"`
+	WorkingDir          string    `json:"workingDir"`
+	CreatedAt           time.Time `json:"createdAt"`
+	LastActivity        time.Time `json:"lastActivity"`
+	TotalTurns          int       `json:"totalTurns"`
+	FileSize            int64     `json:"fileSize"`
 }
 
 // loadSessionMetadata セッションファイルからメタデータのみを効率的に読み込む

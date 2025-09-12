@@ -4,6 +4,13 @@ export type {
   ClaudeQueryResponse,
   ClaudeQueryResponseUsage,
   HealthResponse,
+  CreateTalkRequest,
+  TalkResponse,
+  TalkListResponse,
+  TalkDetailResponse,
+  TalkMetadata,
+  UpdateTalkTitleRequest,
+  UpdateTalkAllowDangerousRequest,
 } from "../generated";
 
 // Re-export generated values and classes
@@ -12,6 +19,7 @@ export {
   Configuration,
   ClaudeApi,
   HealthApi,
+  TalksApi,
 } from "../generated";
 
 // Extended ApiError interface for frontend error handling
@@ -20,7 +28,7 @@ export interface ApiError extends Error {
   response?: any;
 }
 
-// Frontend-specific types for session management
+// Frontend-specific types for talk management
 export interface ConversationTurn {
   id: string;
   prompt: string;
@@ -34,7 +42,7 @@ export interface ConversationTurn {
   error?: string;
 }
 
-export interface Session {
+export interface Talk {
   id: string;
   title?: string; // Changed from projectName to title
   workingDir: string;

@@ -22,7 +22,7 @@ import (
 	"guidara/internal/generated"
 	"guidara/internal/jobs"
 	"guidara/internal/logger"
-	"guidara/internal/session"
+	"guidara/internal/talk"
 )
 
 const (
@@ -51,7 +51,7 @@ type Server struct {
 	cfg            *config.Config
 	Router         *gin.Engine
 	claudeAPI      claude.APIExecutorInterface
-	sessionStorage *session.Storage
+	sessionStorage *talk.Storage
 }
 
 // Impl implements the generated ServerInterface
@@ -59,11 +59,11 @@ type Impl struct {
 	cfg            *config.Config
 	claudeAPI      claude.APIExecutorInterface
 	jobManager     *jobs.Manager
-	sessionStorage *session.Storage
+	sessionStorage *talk.Storage
 }
 
 // NewServerImpl creates a new server implementation
-func NewServerImpl(cfg *config.Config, sessionStorage *session.Storage) *Impl {
+func NewServerImpl(cfg *config.Config, sessionStorage *talk.Storage) *Impl {
 	claudeAPI := claude.NewAPIExecutor(cfg)
 	return &Impl{
 		cfg:            cfg,
@@ -74,7 +74,7 @@ func NewServerImpl(cfg *config.Config, sessionStorage *session.Storage) *Impl {
 }
 
 // NewServerImplWithAPI creates a server implementation with a custom API executor (for testing)
-func NewServerImplWithAPI(cfg *config.Config, api claude.APIExecutorInterface, sessionStorage *session.Storage) *Impl {
+func NewServerImplWithAPI(cfg *config.Config, api claude.APIExecutorInterface, sessionStorage *talk.Storage) *Impl {
 	return &Impl{
 		cfg:            cfg,
 		claudeAPI:      api,
@@ -84,12 +84,12 @@ func NewServerImplWithAPI(cfg *config.Config, api claude.APIExecutorInterface, s
 }
 
 // NewGin creates a new Gin server with the provided configuration
-func NewGin(cfg *config.Config, sessionStorage *session.Storage) *Server {
+func NewGin(cfg *config.Config, sessionStorage *talk.Storage) *Server {
 	return NewGinWithAPI(cfg, claude.NewAPIExecutor(cfg), sessionStorage)
 }
 
 // NewGinWithAPI creates a new Gin server with a custom API executor (for testing)
-func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface, sessionStorage *session.Storage) *Server {
+func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface, sessionStorage *talk.Storage) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 
@@ -174,8 +174,8 @@ func (s *Impl) ClaudeQueryAsync(c *gin.Context) {
 		CreatedAt: time.Now(),
 	}
 
-	if claudeReq.SessionID != "" {
-		response.SessionId = &claudeReq.SessionID
+	if claudeReq.GuidaraSessionID != "" {
+		response.TalkId = &claudeReq.GuidaraSessionID
 	}
 
 	c.JSON(202, response)
@@ -218,7 +218,7 @@ func (s *Impl) ClaudeJobStatus(c *gin.Context, jobID string) {
 		response.CompletedAt = job.CompletedAt
 	}
 	if job.SessionID != "" {
-		response.SessionId = &job.SessionID
+		response.TalkId = &job.SessionID
 	}
 	if job.Progress != nil {
 		response.Progress = &struct {
@@ -276,8 +276,28 @@ func (s *Impl) validateAndConvertRequest(req generated.ClaudeQueryRequest) (clau
 	if req.WorkingDir != nil {
 		claudeReq.WorkingDir = *req.WorkingDir
 	}
-	if req.SessionId != nil {
-		claudeReq.SessionID = *req.SessionId
+	if req.TalkId != nil {
+		// The talkID from frontend is Guidara session ID
+		// We need to get the corresponding Claude Code session ID from storage
+		guidaraSessionID := *req.TalkId
+		fmt.Printf("[DEBUG] validateAndConvertRequest - GuidaraSessionID: %s\n", guidaraSessionID)
+
+		if guidaraSessionID != "" && s.sessionStorage != nil {
+			if session, err := s.sessionStorage.LoadSession(guidaraSessionID); err == nil {
+				// Use Claude Code session ID if available
+				if session.ClaudeCodeSessionID != nil && *session.ClaudeCodeSessionID != "" {
+					claudeReq.SessionID = *session.ClaudeCodeSessionID
+					fmt.Printf("[DEBUG] Found Claude session ID: %s for Guidara session %s\n",
+						*session.ClaudeCodeSessionID, guidaraSessionID)
+				} else {
+					fmt.Printf("[DEBUG] No Claude session ID found for Guidara session %s\n", guidaraSessionID)
+				}
+			} else {
+				fmt.Printf("[DEBUG] Failed to load session %s: %v\n", guidaraSessionID, err)
+			}
+		}
+		// Store the original Guidara session ID for later use
+		claudeReq.GuidaraSessionID = guidaraSessionID
 	}
 	if req.OutputFormat != nil {
 		claudeReq.OutputFormat = string(*req.OutputFormat)
@@ -289,9 +309,11 @@ func (s *Impl) validateAndConvertRequest(req generated.ClaudeQueryRequest) (clau
 		claudeReq.Continue = *req.Continue
 	}
 
-	// Validate session ID format if provided
-	if !s.claudeAPI.ValidateSessionID(claudeReq.SessionID) {
-		return claude.QueryRequest{}, fmt.Errorf("invalid session ID format")
+	// Validate Guidara session ID format if provided (原本のリクエスト)
+	if req.TalkId != nil && *req.TalkId != "" {
+		if !s.claudeAPI.ValidateSessionID(*req.TalkId) {
+			return claude.QueryRequest{}, fmt.Errorf("invalid session ID format")
+		}
 	}
 
 	// Set defaults
@@ -403,9 +425,9 @@ func (s *Impl) HealthCheck(c *gin.Context) {
 	})
 }
 
-// CreateSession implements the generated ServerInterface for session creation
-func (s *Impl) CreateSession(c *gin.Context) {
-	var request generated.CreateSessionRequest
+// CreateTalk implements the generated ServerInterface for talk creation
+func (s *Impl) CreateTalk(c *gin.Context) {
+	var request generated.CreateTalkRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(400, generated.ApiError{
 			Error:   "bad_request",
@@ -440,10 +462,10 @@ func (s *Impl) CreateSession(c *gin.Context) {
 	now := time.Now()
 
 	// Create session data for storage
-	newSession := &session.Session{
+	newSession := &talk.Session{
 		ID:                  sessionID,
 		WorkingDir:          workingDir,
-		ConversationHistory: []session.ConversationTurn{},
+		ConversationHistory: []talk.ConversationTurn{},
 		CreatedAt:           now,
 		LastActivity:        now,
 		TotalTurns:          0,
@@ -468,7 +490,7 @@ func (s *Impl) CreateSession(c *gin.Context) {
 
 	// Create session response
 	allowDangerous := false // デフォルトは危険な操作を許可しない
-	response := generated.SessionResponse{
+	response := generated.TalkResponse{
 		Id:             sessionID,
 		WorkingDir:     workingDir,
 		CreatedAt:      now,
@@ -484,23 +506,23 @@ func (s *Impl) CreateSession(c *gin.Context) {
 	c.JSON(201, response)
 }
 
-// UpdateSessionTitle implements the generated ServerInterface for session title updates
-func (s *Impl) UpdateSessionTitle(c *gin.Context, sessionID string) {
+// UpdateTalkTitle implements the generated ServerInterface for talk title updates
+func (s *Impl) UpdateTalkTitle(c *gin.Context, talkID string) {
 	// Validate session ID format
-	if !s.claudeAPI.ValidateSessionID(sessionID) {
+	if !s.claudeAPI.ValidateSessionID(talkID) {
 		c.JSON(400, generated.ApiError{
 			Error:   "bad_request",
 			Message: "Invalid session ID format",
 			Details: &map[string]interface{}{
-				"field":    "sessionId",
-				"value":    sessionID,
+				"field":    "talkID",
+				"value":    talkID,
 				"expected": "UUID v4 format",
 			},
 		})
 		return
 	}
 
-	var request generated.UpdateSessionTitleRequest
+	var request generated.UpdateTalkTitleRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(400, generated.ApiError{
 			Error:   "bad_request",
@@ -538,13 +560,13 @@ func (s *Impl) UpdateSessionTitle(c *gin.Context, sessionID string) {
 	}
 
 	// Update session title in storage
-	if err := s.sessionStorage.UpdateSessionTitle(sessionID, &request.Title); err != nil {
+	if err := s.sessionStorage.UpdateSessionTitle(talkID, &request.Title); err != nil {
 		if strings.Contains(err.Error(), "セッションが見つかりません") {
 			c.JSON(404, generated.ApiError{
 				Error:   "not_found",
 				Message: "Session not found",
 				Details: &map[string]interface{}{
-					"sessionId": sessionID,
+					"talkID": talkID,
 				},
 			})
 		} else {
@@ -560,7 +582,7 @@ func (s *Impl) UpdateSessionTitle(c *gin.Context, sessionID string) {
 	}
 
 	// Load the updated session to return current data
-	updatedSession, err := s.sessionStorage.LoadSession(sessionID)
+	updatedSession, err := s.sessionStorage.LoadSession(talkID)
 	if err != nil {
 		c.JSON(500, generated.ApiError{
 			Error:   "internal_server_error",
@@ -573,7 +595,7 @@ func (s *Impl) UpdateSessionTitle(c *gin.Context, sessionID string) {
 	}
 
 	// Create response
-	response := generated.SessionResponse{
+	response := generated.TalkResponse{
 		Id:             updatedSession.ID,
 		WorkingDir:     updatedSession.WorkingDir,
 		CreatedAt:      updatedSession.CreatedAt,
@@ -589,10 +611,10 @@ func (s *Impl) UpdateSessionTitle(c *gin.Context, sessionID string) {
 	c.JSON(200, response)
 }
 
-// UpdateSessionAllowDangerous セッションの危険な操作許可フラグを更新する
-func (s *Impl) UpdateSessionAllowDangerous(c *gin.Context, sessionID string) {
+// UpdateTalkAllowDangerous トークの危険な操作許可フラグを更新する
+func (s *Impl) UpdateTalkAllowDangerous(c *gin.Context, talkID string) {
 	// Request body parsing
-	var request generated.UpdateSessionAllowDangerousRequest
+	var request generated.UpdateTalkAllowDangerousRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(400, generated.ApiError{
 			Error:   "invalid_request",
@@ -602,7 +624,7 @@ func (s *Impl) UpdateSessionAllowDangerous(c *gin.Context, sessionID string) {
 	}
 
 	// Update session allow dangerous flag
-	err := s.sessionStorage.UpdateSessionAllowDangerous(sessionID, request.AllowDangerous)
+	err := s.sessionStorage.UpdateSessionAllowDangerous(talkID, request.AllowDangerous)
 	if err != nil {
 		c.JSON(500, generated.ApiError{
 			Error:   "internal_server_error",
@@ -612,7 +634,7 @@ func (s *Impl) UpdateSessionAllowDangerous(c *gin.Context, sessionID string) {
 	}
 
 	// Get updated session
-	updatedSession, err := s.sessionStorage.LoadSession(sessionID)
+	updatedSession, err := s.sessionStorage.LoadSession(talkID)
 	if err != nil {
 		c.JSON(500, generated.ApiError{
 			Error:   "internal_server_error",
@@ -622,7 +644,7 @@ func (s *Impl) UpdateSessionAllowDangerous(c *gin.Context, sessionID string) {
 	}
 
 	// Create response
-	response := generated.SessionResponse{
+	response := generated.TalkResponse{
 		Id:             updatedSession.ID,
 		WorkingDir:     updatedSession.WorkingDir,
 		CreatedAt:      updatedSession.CreatedAt,
@@ -638,8 +660,8 @@ func (s *Impl) UpdateSessionAllowDangerous(c *gin.Context, sessionID string) {
 	c.JSON(200, response)
 }
 
-// ListSessions implements the generated ServerInterface for session listing
-func (s *Impl) ListSessions(c *gin.Context) {
+// ListTalks implements the generated ServerInterface for talk listing
+func (s *Impl) ListTalks(c *gin.Context) {
 	// Get all session metadata from storage
 	sessionMetadata, err := s.sessionStorage.ListSessions()
 	if err != nil {
@@ -654,36 +676,37 @@ func (s *Impl) ListSessions(c *gin.Context) {
 	}
 
 	// Convert to generated types
-	sessions := make([]generated.SessionMetadata, len(sessionMetadata))
+	talks := make([]generated.TalkMetadata, len(sessionMetadata))
 	for i, meta := range sessionMetadata {
-		sessions[i] = generated.SessionMetadata{
-			Id:           meta.ID,
-			Title:        meta.Title,
-			WorkingDir:   meta.WorkingDir,
-			CreatedAt:    meta.CreatedAt,
-			LastActivity: meta.LastActivity,
-			TotalTurns:   meta.TotalTurns,
-			FileSize:     int(meta.FileSize),
+		talks[i] = generated.TalkMetadata{
+			Id:                  meta.ID,
+			ClaudeCodeSessionId: meta.ClaudeCodeSessionID,
+			Title:               meta.Title,
+			WorkingDir:          meta.WorkingDir,
+			CreatedAt:           meta.CreatedAt,
+			LastActivity:        meta.LastActivity,
+			TotalTurns:          meta.TotalTurns,
+			FileSize:            int(meta.FileSize),
 		}
 	}
 
-	response := generated.SessionListResponse{
-		Sessions: sessions,
+	response := generated.TalkListResponse{
+		Talks: &talks,
 	}
 
 	c.JSON(200, response)
 }
 
-// GetSession implements the generated ServerInterface for session retrieval
-func (s *Impl) GetSession(c *gin.Context, sessionID string) {
+// GetTalk implements the generated ServerInterface for talk retrieval
+func (s *Impl) GetTalk(c *gin.Context, talkID string) {
 	// Validate session ID format
-	if !s.claudeAPI.ValidateSessionID(sessionID) {
+	if !s.claudeAPI.ValidateSessionID(talkID) {
 		c.JSON(400, generated.ApiError{
 			Error:   "bad_request",
 			Message: "Invalid session ID format",
 			Details: &map[string]interface{}{
-				"field":    "sessionId",
-				"value":    sessionID,
+				"field":    "talkID",
+				"value":    talkID,
 				"expected": "UUID v4 format",
 			},
 		})
@@ -691,14 +714,14 @@ func (s *Impl) GetSession(c *gin.Context, sessionID string) {
 	}
 
 	// Load session from storage
-	sessionData, err := s.sessionStorage.LoadSession(sessionID)
+	sessionData, err := s.sessionStorage.LoadSession(talkID)
 	if err != nil {
 		if strings.Contains(err.Error(), "セッションが見つかりません") {
 			c.JSON(404, generated.ApiError{
 				Error:   "not_found",
 				Message: "Session not found",
 				Details: &map[string]interface{}{
-					"sessionId": sessionID,
+					"talkID": talkID,
 				},
 			})
 		} else {
@@ -728,7 +751,7 @@ func (s *Impl) GetSession(c *gin.Context, sessionID string) {
 	}
 
 	// Create response
-	response := generated.SessionDetailResponse{
+	response := generated.TalkDetailResponse{
 		Id:                  sessionData.ID,
 		Title:               sessionData.Title,
 		WorkingDir:          sessionData.WorkingDir,
@@ -742,16 +765,16 @@ func (s *Impl) GetSession(c *gin.Context, sessionID string) {
 	c.JSON(200, response)
 }
 
-// DeleteSession implements the generated ServerInterface for session deletion
-func (s *Impl) DeleteSession(c *gin.Context, sessionID string) {
+// DeleteTalk implements the generated ServerInterface for talk deletion
+func (s *Impl) DeleteTalk(c *gin.Context, talkID string) {
 	// Validate session ID format
-	if !s.claudeAPI.ValidateSessionID(sessionID) {
+	if !s.claudeAPI.ValidateSessionID(talkID) {
 		c.JSON(400, generated.ApiError{
 			Error:   "bad_request",
 			Message: "Invalid session ID format",
 			Details: &map[string]interface{}{
-				"field":    "sessionId",
-				"value":    sessionID,
+				"field":    "talkID",
+				"value":    talkID,
 				"expected": "UUID v4 format",
 			},
 		})
@@ -759,13 +782,13 @@ func (s *Impl) DeleteSession(c *gin.Context, sessionID string) {
 	}
 
 	// Delete session from storage
-	if err := s.sessionStorage.DeleteSession(sessionID); err != nil {
+	if err := s.sessionStorage.DeleteSession(talkID); err != nil {
 		if strings.Contains(err.Error(), "削除対象のセッションが見つかりません") {
 			c.JSON(404, generated.ApiError{
 				Error:   "not_found",
 				Message: "Session not found",
 				Details: &map[string]interface{}{
-					"sessionId": sessionID,
+					"talkID": talkID,
 				},
 			})
 		} else {

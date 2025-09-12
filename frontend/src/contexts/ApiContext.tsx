@@ -1,17 +1,17 @@
 import React, { createContext, useContext, useCallback } from "react";
-import { ClaudeApi, HealthApi, SessionsApi } from "../generated";
+import { ClaudeApi, HealthApi, TalksApi } from "../generated";
 import type {
   ClaudeQueryRequest,
   ClaudeQueryResponse,
   HealthResponse,
-  CreateSessionRequest,
-  SessionResponse,
-  SessionDetailResponse,
-  UpdateSessionTitleRequest,
-  UpdateSessionAllowDangerousRequest,
+  CreateTalkRequest,
+  TalkResponse,
+  TalkDetailResponse,
+  UpdateTalkTitleRequest,
+  UpdateTalkAllowDangerousRequest,
   AsyncJobResponse,
   JobStatusResponse,
-  SessionListResponse,
+  TalkListResponse,
 } from "../generated";
 import type { ApiError, DirectoryListResponse } from "../types/api";
 import { API_CONFIG } from "../config/api";
@@ -21,18 +21,18 @@ interface ApiContextType {
   claudeJobStatus: (jobId: string) => Promise<JobStatusResponse>;
   claudeJobResult: (jobId: string) => Promise<ClaudeQueryResponse>;
   healthCheck: () => Promise<HealthResponse>;
-  createSession: (request: CreateSessionRequest) => Promise<SessionResponse>;
-  updateSessionTitle: (
-    sessionId: string,
-    request: UpdateSessionTitleRequest,
-  ) => Promise<SessionResponse>;
-  updateSessionAllowDangerous: (
-    sessionId: string,
-    request: UpdateSessionAllowDangerousRequest,
-  ) => Promise<SessionResponse>;
-  listSessions: () => Promise<SessionListResponse>;
-  getSession: (sessionId: string) => Promise<SessionDetailResponse>;
-  deleteSession: (sessionId: string) => Promise<void>;
+  createTalk: (request: CreateTalkRequest) => Promise<TalkResponse>;
+  updateTalkTitle: (
+    talkId: string,
+    request: UpdateTalkTitleRequest,
+  ) => Promise<TalkResponse>;
+  updateTalkAllowDangerous: (
+    talkId: string,
+    request: UpdateTalkAllowDangerousRequest,
+  ) => Promise<TalkResponse>;
+  listTalks: () => Promise<TalkListResponse>;
+  getTalk: (talkId: string) => Promise<TalkDetailResponse>;
+  deleteTalk: (talkId: string) => Promise<void>;
   getDirectories: (path?: string) => Promise<DirectoryListResponse>;
 }
 
@@ -55,7 +55,7 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
 }) => {
   const claudeApi = new ClaudeApi(API_CONFIG);
   const healthApi = new HealthApi(API_CONFIG);
-  const sessionsApi = new SessionsApi(API_CONFIG);
+  const talksApi = new TalksApi(API_CONFIG);
 
   const claudeQueryAsync = useCallback(
     async (request: ClaudeQueryRequest): Promise<AsyncJobResponse> => {
@@ -123,114 +123,114 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
     }
   }, [healthApi]);
 
-  const createSession = useCallback(
-    async (request: CreateSessionRequest): Promise<SessionResponse> => {
+  const createTalk = useCallback(
+    async (request: CreateTalkRequest): Promise<TalkResponse> => {
       try {
-        const response = await sessionsApi.createSession(request);
+        const response = await talksApi.createTalk(request);
         return response.data;
       } catch (error: any) {
         const apiError: ApiError = new Error(
-          error.message || "Session creation failed",
+          error.message || "Talk creation failed",
         );
         apiError.status = error.response?.status;
         apiError.response = error.response?.data;
         throw apiError;
       }
     },
-    [sessionsApi],
+    [talksApi],
   );
 
-  const updateSessionTitle = useCallback(
+  const updateTalkTitle = useCallback(
     async (
-      sessionId: string,
-      request: UpdateSessionTitleRequest,
-    ): Promise<SessionResponse> => {
+      talkId: string,
+      request: UpdateTalkTitleRequest,
+    ): Promise<TalkResponse> => {
       try {
-        const response = await sessionsApi.updateSessionTitle(
-          sessionId,
+        const response = await talksApi.updateTalkTitle(
+          talkId,
           request,
         );
         return response.data;
       } catch (error: any) {
         const apiError: ApiError = new Error(
-          error.message || "Session title update failed",
+          error.message || "Talk title update failed",
         );
         apiError.status = error.response?.status;
         apiError.response = error.response?.data;
         throw apiError;
       }
     },
-    [sessionsApi],
+    [talksApi],
   );
 
-  const updateSessionAllowDangerous = useCallback(
+  const updateTalkAllowDangerous = useCallback(
     async (
-      sessionId: string,
-      request: UpdateSessionAllowDangerousRequest,
-    ): Promise<SessionResponse> => {
+      talkId: string,
+      request: UpdateTalkAllowDangerousRequest,
+    ): Promise<TalkResponse> => {
       try {
-        const response = await sessionsApi.updateSessionAllowDangerous(
-          sessionId,
+        const response = await talksApi.updateTalkAllowDangerous(
+          talkId,
           request,
         );
         return response.data;
       } catch (error: any) {
         const apiError: ApiError = new Error(
-          error.message || "Session allow dangerous update failed",
+          error.message || "Talk allow dangerous update failed",
         );
         apiError.status = error.response?.status;
         apiError.response = error.response?.data;
         throw apiError;
       }
     },
-    [sessionsApi],
+    [talksApi],
   );
 
-  const listSessions = useCallback(async (): Promise<SessionListResponse> => {
+  const listTalks = useCallback(async (): Promise<TalkListResponse> => {
     try {
-      const response = await sessionsApi.listSessions();
+      const response = await talksApi.listTalks();
       return response.data;
     } catch (error: any) {
       const apiError: ApiError = new Error(
-        error.message || "Failed to list sessions",
+        error.message || "Failed to list talks",
       );
       apiError.status = error.response?.status;
       apiError.response = error.response?.data;
       throw apiError;
     }
-  }, [sessionsApi]);
+  }, [talksApi]);
 
-  const getSession = useCallback(
-    async (sessionId: string): Promise<SessionDetailResponse> => {
+  const getTalk = useCallback(
+    async (talkId: string): Promise<TalkDetailResponse> => {
       try {
-        const response = await sessionsApi.getSession(sessionId);
+        const response = await talksApi.getTalk(talkId);
         return response.data;
       } catch (error: any) {
         const apiError: ApiError = new Error(
-          error.message || "Failed to get session",
+          error.message || "Failed to get talk",
         );
         apiError.status = error.response?.status;
         apiError.response = error.response?.data;
         throw apiError;
       }
     },
-    [sessionsApi],
+    [talksApi],
   );
 
-  const deleteSession = useCallback(
-    async (sessionId: string): Promise<void> => {
+  const deleteTalk = useCallback(
+    async (talkId: string): Promise<void> => {
       try {
-        await sessionsApi.deleteSession(sessionId);
+        await talksApi.deleteTalk(talkId);
       } catch (error: any) {
         const apiError: ApiError = new Error(
-          error.message || "Failed to delete session",
+          error.message || "Failed to delete talk",
         );
         apiError.status = error.response?.status;
         apiError.response = error.response?.data;
         throw apiError;
       }
     },
-    [sessionsApi],
+    [talksApi],
   );
 
   const getDirectories = useCallback(
@@ -263,12 +263,12 @@ export const ApiProvider: React.FC<ApiProviderProps> = ({
     claudeJobStatus,
     claudeJobResult,
     healthCheck,
-    createSession,
-    updateSessionTitle,
-    updateSessionAllowDangerous,
-    listSessions,
-    getSession,
-    deleteSession,
+    createTalk,
+    updateTalkTitle,
+    updateTalkAllowDangerous,
+    listTalks,
+    getTalk,
+    deleteTalk,
     getDirectories,
   };
 

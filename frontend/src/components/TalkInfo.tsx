@@ -11,39 +11,39 @@ import {
   Icon,
 } from "@chakra-ui/react";
 import { FiFolder, FiEdit3 } from "react-icons/fi";
-import type { Session } from "../types/api";
-import { getSessionDisplayTitle } from "../utils/sessionUtils";
+import type { Talk } from "../types/api";
+import { getTalkDisplayTitle } from "../utils/talkUtils";
 
-interface SessionInfoProps {
-  session?: Session;
+interface TalkInfoProps {
+  talk?: Talk;
   workingDir: string;
   onWorkingDirChange: (dir: string) => void;
-  onTitleChange?: (sessionId: string, newTitle: string) => void;
+  onTitleChange?: (talkId: string, newTitle: string) => void;
 }
 
-const SessionInfo: React.FC<SessionInfoProps> = ({
-  session,
+const TalkInfo: React.FC<TalkInfoProps> = ({
+  talk,
   workingDir: _workingDir,
   onWorkingDirChange: _onWorkingDirChange,
   onTitleChange,
 }) => {
   const [currentTitle, setCurrentTitle] = useState("");
 
-  // Update local state when session changes
+  // Update local state when talk changes
   useEffect(() => {
-    if (session) {
+    if (talk) {
       setCurrentTitle(
-        getSessionDisplayTitle(session.title, session.workingDir),
+        getTalkDisplayTitle(talk.title, talk.workingDir),
       );
     } else {
       setCurrentTitle("");
     }
-  }, [session]);
+  }, [talk]);
 
   const handleTitleChange = (newTitle: string) => {
     setCurrentTitle(newTitle);
-    if (session && onTitleChange) {
-      onTitleChange(session.id, newTitle);
+    if (talk && onTitleChange) {
+      onTitleChange(talk.id, newTitle);
     }
   };
 
@@ -60,7 +60,7 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
         borderColor="gray.200"
         minH="12"
       >
-        {session ? (
+        {talk ? (
           <>
             {/* Editable Title - Left side */}
             <HStack flex="1" minW={0} spacing={1}>
@@ -91,7 +91,7 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
                 }}
                 w="100%"
                 variant="unstyled"
-                placeholder="Enter session title"
+                placeholder="Enter talk title"
                 cursor="text"
               />
               <Icon
@@ -105,7 +105,7 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
 
             {/* Stats - Center */}
             <HStack spacing={1} fontSize="xs" color="gray.600" flexShrink={0}>
-              <Text>{session.totalTurns}t</Text>
+              <Text>{talk.totalTurns}t</Text>
             </HStack>
 
             {/* Working Directory - Center Right */}
@@ -118,21 +118,21 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
             >
               <Icon as={FiFolder} boxSize="3" />
               <Text fontFamily="mono" noOfLines={1} maxW="20">
-                {session.workingDir.split("/").pop() || session.workingDir}
+                {talk.workingDir.split("/").pop() || talk.workingDir}
               </Text>
             </HStack>
 
             {/* Badge - Right side */}
             <HStack spacing={1} flexShrink={0}>
               <Badge colorScheme="blue" variant="subtle" fontSize="xs" px="1">
-                #{session.id.split("-")[0]}
+                #{talk.id.split("-")[0]}
               </Badge>
             </HStack>
           </>
         ) : (
           <VStack spacing={0} textAlign="center" flex="1" py="1">
             <Heading size="xs" color="gray.600">
-              No Active Session
+              No Active Talk
             </Heading>
             <Text fontSize="xs" color="gray.500">
               Start a new conversation
@@ -144,4 +144,4 @@ const SessionInfo: React.FC<SessionInfoProps> = ({
   );
 };
 
-export default SessionInfo;
+export default TalkInfo;

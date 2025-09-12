@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useSession } from "../contexts/SessionContext";
+import { useTalk } from "../contexts/TalkContext";
 import {
   Box,
   VStack,
@@ -15,18 +15,18 @@ import {
   IconButton,
 } from "@chakra-ui/react";
 import { FiTrash2, FiClock, FiDollarSign } from "react-icons/fi";
-import { getSessionDisplayTitle } from "../utils/sessionUtils";
+import { getTalkDisplayTitle } from "../utils/talkUtils";
 
-interface SessionManagerProps {
-  onSessionSelect: (sessionId: string) => void;
-  currentSessionId?: string;
+interface TalkManagerProps {
+  onTalkSelect: (talkId: string) => void;
+  currentTalkId?: string;
 }
 
-const SessionManager: React.FC<SessionManagerProps> = ({
-  onSessionSelect,
-  currentSessionId,
+const TalkManager: React.FC<TalkManagerProps> = ({
+  onTalkSelect,
+  currentTalkId,
 }) => {
-  const { sessions, deleteSession } = useSession();
+  const { talks, deleteTalk } = useTalk();
   const [filter, setFilter] = useState("");
   const [sortBy, setSortBy] = useState<"lastActivity" | "createdAt">(
     "lastActivity",
@@ -42,18 +42,18 @@ const SessionManager: React.FC<SessionManagerProps> = ({
     });
   };
 
-  const filteredAndSortedSessions = sessions
-    .filter((session) => {
+  const filteredAndSortedTalks = talks
+    .filter((talk) => {
       if (!filter.trim()) return true;
       const searchTerm = filter.toLowerCase();
-      const displayTitle = getSessionDisplayTitle(
-        session.title,
-        session.workingDir,
+      const displayTitle = getTalkDisplayTitle(
+        talk.title,
+        talk.workingDir,
       );
       return (
         displayTitle.toLowerCase().includes(searchTerm) ||
-        session.workingDir.toLowerCase().includes(searchTerm) ||
-        session.id.toLowerCase().includes(searchTerm)
+        talk.workingDir.toLowerCase().includes(searchTerm) ||
+        talk.id.toLowerCase().includes(searchTerm)
       );
     })
     .sort((a, b) => {
@@ -72,20 +72,20 @@ const SessionManager: React.FC<SessionManagerProps> = ({
       }
     });
 
-  const totalSessions = sessions.length;
-  const totalTurns = sessions.reduce(
-    (sum, session) => sum + session.totalTurns,
+  const totalTalks = talks.length;
+  const totalTurns = talks.reduce(
+    (sum, talk) => sum + talk.totalTurns,
     0,
   );
 
-  const handleDeleteSession = (sessionId: string, event: React.MouseEvent) => {
+  const handleDeleteTalk = (talkId: string, event: React.MouseEvent) => {
     event.stopPropagation();
     if (
       window.confirm(
-        "Are you sure you want to delete this session? This action cannot be undone.",
+        "Are you sure you want to delete this talk? This action cannot be undone.",
       )
     ) {
-      deleteSession(sessionId);
+      deleteTalk(talkId);
     }
   };
 
@@ -97,15 +97,15 @@ const SessionManager: React.FC<SessionManagerProps> = ({
           <CardBody>
             <VStack gap={4} align="stretch">
               <Heading size="lg" color="gray.800">
-                Session Manager
+                Talk Manager
               </Heading>
               <HStack justify="space-around">
                 <VStack>
                   <Text fontSize="sm" color="gray.600">
-                    Sessions
+                    Talks
                   </Text>
                   <Text fontSize="xl" fontWeight="bold">
-                    {totalSessions}
+                    {totalTalks}
                   </Text>
                 </VStack>
                 <VStack>
@@ -132,7 +132,7 @@ const SessionManager: React.FC<SessionManagerProps> = ({
         {/* Controls */}
         <HStack gap={4}>
           <Input
-            placeholder="Search sessions..."
+            placeholder="Search talks..."
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             flex="1"
@@ -148,40 +148,40 @@ const SessionManager: React.FC<SessionManagerProps> = ({
           </Box>
         </HStack>
 
-        {/* Session List */}
+        {/* Talk List */}
         <VStack gap={4} align="stretch">
-          {filteredAndSortedSessions.length === 0 ? (
+          {filteredAndSortedTalks.length === 0 ? (
             <Card>
               <CardBody textAlign="center" py={8}>
                 {filter.trim() ? (
                   <Text color="gray.500">
-                    No sessions match your search criteria.
+                    No talks match your search criteria.
                   </Text>
                 ) : (
                   <VStack gap={2}>
                     <Heading size="md" color="gray.600">
-                      No Sessions Yet
+                      No Talks Yet
                     </Heading>
                     <Text color="gray.500">
-                      Start a new conversation to create your first session.
+                      Start a new conversation to create your first talk.
                     </Text>
                   </VStack>
                 )}
               </CardBody>
             </Card>
           ) : (
-            filteredAndSortedSessions.map((session) => (
+            filteredAndSortedTalks.map((talk) => (
               <Card
-                key={session.id}
-                variant={currentSessionId === session.id ? "filled" : "outline"}
-                bg={currentSessionId === session.id ? "blue.50" : "white"}
+                key={talk.id}
+                variant={currentTalkId === talk.id ? "filled" : "outline"}
+                bg={currentTalkId === talk.id ? "blue.50" : "white"}
                 borderColor={
-                  currentSessionId === session.id ? "blue.300" : "gray.200"
+                  currentTalkId === talk.id ? "blue.300" : "gray.200"
                 }
                 cursor="pointer"
-                onClick={() => onSessionSelect(session.id)}
+                onClick={() => onTalkSelect(talk.id)}
                 _hover={{
-                  bg: currentSessionId === session.id ? "blue.100" : "gray.50",
+                  bg: currentTalkId === talk.id ? "blue.100" : "gray.50",
                 }}
               >
                 <CardBody>
@@ -190,26 +190,26 @@ const SessionManager: React.FC<SessionManagerProps> = ({
                     <Flex justify="space-between" align="center">
                       <HStack>
                         <Heading size="md" color="gray.800">
-                          {getSessionDisplayTitle(
-                            session.title,
-                            session.workingDir,
+                          {getTalkDisplayTitle(
+                            talk.title,
+                            talk.workingDir,
                           )}
                         </Heading>
                         <Badge variant="outline" colorScheme="gray">
-                          #{session.id.split("-")[0]}
+                          #{talk.id.split("-")[0]}
                         </Badge>
-                        {currentSessionId === session.id && (
+                        {currentTalkId === talk.id && (
                           <Badge colorScheme="blue" variant="solid">
                             Active
                           </Badge>
                         )}
                       </HStack>
                       <IconButton
-                        aria-label="Delete session"
+                        aria-label="Delete talk"
                         size="sm"
                         variant="ghost"
                         colorScheme="red"
-                        onClick={(e) => handleDeleteSession(session.id, e)}
+                        onClick={(e) => handleDeleteTalk(talk.id, e)}
                       >
                         <FiTrash2 />
                       </IconButton>
@@ -229,7 +229,7 @@ const SessionManager: React.FC<SessionManagerProps> = ({
                         color="gray.700"
                         noOfLines={1}
                       >
-                        📁 {session.workingDir}
+                        📁 {talk.workingDir}
                       </Text>
                     </HStack>
 
@@ -242,14 +242,14 @@ const SessionManager: React.FC<SessionManagerProps> = ({
                       <VStack align="start" gap={1}>
                         <HStack>
                           <FiClock />
-                          <Text>Created: {formatDate(session.createdAt)}</Text>
+                          <Text>Created: {formatDate(talk.createdAt)}</Text>
                         </HStack>
                         <Text>
-                          Last active: {formatDate(session.lastActivity)}
+                          Last active: {formatDate(talk.lastActivity)}
                         </Text>
                       </VStack>
                       <VStack align="end" gap={1}>
-                        <Text>{session.totalTurns} turns</Text>
+                        <Text>{talk.totalTurns} turns</Text>
                         <HStack>
                           <FiDollarSign />
                           <Text fontWeight="medium">-</Text>
@@ -258,7 +258,7 @@ const SessionManager: React.FC<SessionManagerProps> = ({
                     </HStack>
 
                     {/* Last Message Preview */}
-                    {session.conversationHistory.length > 0 && (
+                    {talk.conversationHistory.length > 0 && (
                       <Box
                         bg="gray.50"
                         p={2}
@@ -275,11 +275,11 @@ const SessionManager: React.FC<SessionManagerProps> = ({
                           Last message:
                         </Text>
                         <Text fontSize="sm" color="gray.700" noOfLines={2}>
-                          {session.conversationHistory[
-                            session.conversationHistory.length - 1
+                          {talk.conversationHistory[
+                            talk.conversationHistory.length - 1
                           ].prompt.substring(0, 120)}
-                          {session.conversationHistory[
-                            session.conversationHistory.length - 1
+                          {talk.conversationHistory[
+                            talk.conversationHistory.length - 1
                           ].prompt.length > 120
                             ? "..."
                             : ""}
@@ -297,4 +297,4 @@ const SessionManager: React.FC<SessionManagerProps> = ({
   );
 };
 
-export default SessionManager;
+export default TalkManager;

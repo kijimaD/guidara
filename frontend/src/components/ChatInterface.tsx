@@ -8,13 +8,13 @@ import React, {
 } from "react";
 import { Box, VStack, Flex, Button } from "@chakra-ui/react";
 import { useApi } from "../contexts/ApiContext";
-import { useSession } from "../contexts/SessionContext";
+import { useTalk } from "../contexts/TalkContext";
 import { ClaudeQueryRequestOutputFormatEnum } from "../generated";
 import type { ConversationTurn } from "../types/api";
 import MessageBubble from "./MessageBubble";
 import FastInputBox from "./FastInputBox";
 import LoadingIndicator from "./LoadingIndicator";
-import { getDefaultTitleFromPath } from "../utils/sessionUtils";
+import { getDefaultTitleFromPath } from "../utils/talkUtils";
 
 // Memoized conversation turn component for performance
 const ConversationTurnDisplay = memo<{
@@ -52,71 +52,71 @@ const ConversationTurnDisplay = memo<{
 ConversationTurnDisplay.displayName = "ConversationTurnDisplay";
 
 interface ChatInterfaceProps {
-  sessionId?: string;
-  onSessionChange: (sessionId: string | undefined) => void;
+  talkId?: string;
+  onTalkChange: (talkId: string | undefined) => void;
 }
 
 const ChatInterface: React.FC<ChatInterfaceProps> = ({
-  sessionId,
-  onSessionChange,
+  talkId,
+  onTalkChange,
 }) => {
   const { claudeQueryAsync, claudeJobStatus, claudeJobResult } = useApi();
   const {
-    currentSession,
-    createSession,
+    currentTalk,
+    createTalk,
     addConversationTurn,
-    setCurrentSessionId,
-    updateSession,
-    setSessionLoading,
-    isSessionLoading,
-    getSession,
-    loadSessionFromBackend,
+    setCurrentTalkId,
+    updateTalk,
+    setTalkLoading,
+    isTalkLoading,
+    getTalk,
+    loadTalkFromBackend,
     getDraftMessage,
     setDraftMessage,
     clearDraftMessage,
-  } = useSession();
+  } = useTalk();
   const [input, setInput] = useState("");
   const [workingDir] = useState("/tmp");
   const [projectName] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [activeJobs, setActiveJobs] = useState<Map<string, { jobId: string; startTime: Date }>>(new Map()); // turnId -> {jobId, startTime}
   const [messageQueue, setMessageQueue] = useState<string[]>([]); // メッセージキュー
-  const previousSessionIdRef = useRef<string | undefined>(undefined);
+  const previousTalkIdRef = useRef<string | undefined>(undefined);
 
-  // Set current session when sessionId changes and load from backend
+  // Set current talk when talkId changes and load from backend
   useEffect(() => {
-    const previousSessionId = previousSessionIdRef.current;
+    const previousTalkId = previousTalkIdRef.current;
 
-    // セッションが実際に変更された場合のみ処理
-    if (previousSessionId !== sessionId) {
-      // 前のセッションがある場合、現在の入力内容を保存
-      if (previousSessionId && input.trim()) {
-        setDraftMessage(previousSessionId, input);
+    // トークが実際に変更された場合のみ処理
+    if (previousTalkId !== talkId) {
+      // 前のトークがある場合、現在の入力内容を保存
+      if (previousTalkId && input.trim()) {
+        setDraftMessage(previousTalkId, input);
       }
 
-      // 新しいセッションの下書きメッセージを復元
-      if (sessionId) {
-        const draftMessage = getDraftMessage(sessionId);
+      // 新しいトークの下書きメッセージを復元
+      if (talkId) {
+        const draftMessage = getDraftMessage(talkId);
         setInput(draftMessage);
       } else {
         setInput("");
       }
 
-      // セッションID更新
-      setCurrentSessionId(sessionId);
-      previousSessionIdRef.current = sessionId;
+      // トークID更新
+      setCurrentTalkId(talkId);
+      previousTalkIdRef.current = talkId;
 
-      // Load session details from backend if sessionId is provided
-      if (sessionId) {
-        loadSessionFromBackend(sessionId).catch((error) => {
-          console.error("Failed to load session details:", error);
+      // Load talk details from backend if talkId is provided
+      if (talkId) {
+        loadTalkFromBackend(talkId).catch((error) => {
+          console.error("Failed to load talk details:", error);
         });
       }
     }
   }, [
-    sessionId,
-    setCurrentSessionId,
-    loadSessionFromBackend,
+    talkId,
+    setCurrentTalkId,
+    loadTalkFromBackend,
     getDraftMessage,
     setDraftMessage,
     input,
@@ -125,11 +125,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [currentSession?.conversationHistory]);
+  }, [currentTalk?.conversationHistory]);
 
   // Polling for job status
   const pollJobStatus = useCallback(
-    async (jobId: string, turnId: string, sessionId: string) => {
+    async (jobId: string, turnId: string, talkId: string) => {
       try {
         const status = await claudeJobStatus(jobId);
 
@@ -140,15 +140,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           // Result processing details are logged by backend
 
           // Find the existing turn to preserve original data
-          const session = getSession(sessionId);
-          const existingTurn = session?.conversationHistory.find(
+          const talk = getTalk(talkId);
+          const existingTurn = talk?.conversationHistory.find(
             (t) => t.id === turnId,
           );
 
           // Warn if existing turn is not found, but continue processing
           if (!existingTurn) {
             console.warn(
-              `Existing turn with ID ${turnId} not found in session ${sessionId}. This may cause message display issues.`,
+              `Existing turn with ID ${turnId} not found in talk ${talkId}. This may cause message display issues.`,
             );
           }
 
@@ -166,8 +166,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             error: result.is_error ? result.error : undefined,
           };
 
-          addConversationTurn(sessionId, completedTurn);
-          setSessionLoading(sessionId, false);
+          addConversationTurn(talkId, completedTurn);
+          setTalkLoading(talkId, false);
 
           // Remove from active jobs
           setActiveJobs((prev) => {
@@ -177,18 +177,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           });
 
           // キューに待機中のメッセージがある場合は処理
-          processMessageQueue(sessionId);
+          processMessageQueue(talkId);
         } else if (status.status === "failed") {
           // Handle failed job - preserve original turn data
-          const session = getSession(sessionId);
-          const existingTurn = session?.conversationHistory.find(
+          const talk = getTalk(talkId);
+          const existingTurn = talk?.conversationHistory.find(
             (t) => t.id === turnId,
           );
 
           // Warn if existing turn is not found, but continue processing
           if (!existingTurn) {
             console.warn(
-              `Existing turn with ID ${turnId} not found in session ${sessionId}. This may cause message display issues.`,
+              `Existing turn with ID ${turnId} not found in talk ${talkId}. This may cause message display issues.`,
             );
           }
 
@@ -202,8 +202,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             error: status.error || "Job failed",
           };
 
-          addConversationTurn(sessionId, errorTurn);
-          setSessionLoading(sessionId, false);
+          addConversationTurn(talkId, errorTurn);
+          setTalkLoading(talkId, false);
 
           // Remove from active jobs
           setActiveJobs((prev) => {
@@ -213,14 +213,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           });
 
           // エラー後もキューを処理
-          processMessageQueue(sessionId);
+          processMessageQueue(talkId);
         } else {
           // Still running or pending, continue polling
-          setTimeout(() => pollJobStatus(jobId, turnId, sessionId), 1000);
+          setTimeout(() => pollJobStatus(jobId, turnId, talkId), 1000);
         }
       } catch (error) {
         console.error("Failed to poll job status:", error);
-        setSessionLoading(sessionId, false);
+        setTalkLoading(talkId, false);
 
         // Remove from active jobs on error
         setActiveJobs((prev) => {
@@ -230,21 +230,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         });
 
         // エラー後もキューを処理
-        processMessageQueue(sessionId);
+        processMessageQueue(talkId);
       }
     },
     [
       claudeJobStatus,
       claudeJobResult,
       addConversationTurn,
-      setSessionLoading,
-      getSession,
+      setTalkLoading,
+      getTalk,
     ],
   );
 
   // キューからメッセージを処理する関数
   const processMessageQueue = useCallback(
-    async (sessionId: string) => {
+    async (talkId: string) => {
       if (messageQueue.length === 0) return;
 
       // キューから最初のメッセージを取得
@@ -252,28 +252,28 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setMessageQueue((prev) => prev.slice(1));
 
       // メッセージを実際に送信
-      await sendMessageInternal(nextMessage, sessionId);
+      await sendMessageInternal(nextMessage, talkId);
     },
     [messageQueue],
   );
 
   // 内部的な送信処理（キューイング用）
   const sendMessageInternal = useCallback(
-    async (message: string, targetSessionId?: string) => {
-      // Create new session if none exists
-      let activeSession = currentSession;
-      if (!activeSession) {
+    async (message: string, targetTalkId?: string) => {
+      // Create new talk if none exists
+      let activeTalk = currentTalk;
+      if (!activeTalk) {
         const defaultTitle = projectName || getDefaultTitleFromPath(workingDir);
-        activeSession = await createSession(defaultTitle, workingDir);
-        onSessionChange(activeSession.id);
+        activeTalk = await createTalk(defaultTitle, workingDir);
+        onTalkChange(activeTalk.id);
       }
 
-      // Use provided sessionId or current session
-      const sessionId = targetSessionId || activeSession.id;
+      // Use provided talkId or current talk
+      const talkId = targetTalkId || activeTalk.id;
 
       if (!message.trim()) return;
 
-      setSessionLoading(sessionId, true);
+      setTalkLoading(talkId, true);
 
       const turnId = `turn-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
@@ -287,29 +287,29 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         usage: {},
       };
 
-      addConversationTurn(sessionId, pendingTurn);
+      addConversationTurn(talkId, pendingTurn);
 
       try {
         // Prepare request params for async API
         const requestParams: any = {
           prompt: message,
-          workingDir: activeSession.workingDir,
+          workingDir: activeTalk.workingDir,
           outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
-          dangerous: activeSession.allowDangerous,
+          dangerous: activeTalk.allowDangerous,
         };
 
-        // Always add sessionId for existing sessions
-        requestParams.sessionId = sessionId;
+        // Always add talkId for existing talks
+        requestParams.talkId = talkId;
 
         // Start async job
         const jobResponse = await claudeQueryAsync(requestParams);
 
-        // Update session ID if Claude Code returned a different session ID
-        let finalSessionId = sessionId;
-        if (jobResponse.sessionId && jobResponse.sessionId !== sessionId) {
-          finalSessionId = jobResponse.sessionId;
-          // Update the session ID in our session manager
-          updateSession(sessionId, { id: finalSessionId });
+        // Update talk ID if Claude Code returned a different talk ID
+        let finalTalkId = talkId;
+        if (jobResponse.talkId && jobResponse.talkId !== talkId) {
+          finalTalkId = jobResponse.talkId;
+          // Update the talk ID in our talk manager
+          updateTalk(talkId, { id: finalTalkId });
         }
 
         // Track the job for this turn
@@ -319,7 +319,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         }));
 
         // Start polling for job completion
-        pollJobStatus(jobResponse.jobId, turnId, finalSessionId);
+        pollJobStatus(jobResponse.jobId, turnId, finalTalkId);
       } catch (error: any) {
         // Update the conversation turn with error information
         const errorTurn: ConversationTurn = {
@@ -333,27 +333,27 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         };
 
         // Replace the pending turn with the error one
-        addConversationTurn(sessionId, errorTurn);
-        setSessionLoading(sessionId, false);
+        addConversationTurn(talkId, errorTurn);
+        setTalkLoading(talkId, false);
 
         // エラー後もキューを処理
-        if (currentSession) {
-          processMessageQueue(currentSession.id);
+        if (currentTalk) {
+          processMessageQueue(currentTalk.id);
         }
       }
     },
     [
-      currentSession,
-      createSession,
-      onSessionChange,
+      currentTalk,
+      createTalk,
+      onTalkChange,
       projectName,
       workingDir,
-      setSessionLoading,
+      setTalkLoading,
       addConversationTurn,
       claudeQueryAsync,
       setActiveJobs,
       pollJobStatus,
-      updateSession,
+      updateTalk,
       processMessageQueue,
     ],
   );
@@ -365,10 +365,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // 入力フィールドからフォーカスが離れる時に下書きを保存
   const handleInputBlur = useCallback(() => {
-    if (sessionId && input.trim()) {
-      setDraftMessage(sessionId, input);
+    if (talkId && input.trim()) {
+      setDraftMessage(talkId, input);
     }
-  }, [sessionId, input, setDraftMessage]);
+  }, [talkId, input, setDraftMessage]);
 
   // 入力フィールドは送信中でも有効にする（キューイング対応）
   const isInputDisabled = false;
@@ -379,7 +379,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Memoize conversation history for performance with virtualization
   const conversationHistory = useMemo(() => {
-    const history = currentSession?.conversationHistory || [];
+    const history = currentTalk?.conversationHistory || [];
 
     // If conversation is large and user hasn't requested to see all messages
     if (history.length > MESSAGE_THRESHOLD && !showAllMessages) {
@@ -387,67 +387,67 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
 
     return history;
-  }, [currentSession?.conversationHistory, showAllMessages]);
+  }, [currentTalk?.conversationHistory, showAllMessages]);
 
   // Track if there are older messages hidden
   const hasHiddenMessages = useMemo(() => {
-    const totalMessages = currentSession?.conversationHistory?.length || 0;
+    const totalMessages = currentTalk?.conversationHistory?.length || 0;
     return totalMessages > MESSAGE_THRESHOLD && !showAllMessages;
-  }, [currentSession?.conversationHistory?.length, showAllMessages]);
+  }, [currentTalk?.conversationHistory?.length, showAllMessages]);
 
   // Calculate how many messages are hidden
   const hiddenMessageCount = useMemo(() => {
     if (!hasHiddenMessages) return 0;
     return (
-      (currentSession?.conversationHistory?.length || 0) - MESSAGE_THRESHOLD
+      (currentTalk?.conversationHistory?.length || 0) - MESSAGE_THRESHOLD
     );
-  }, [currentSession?.conversationHistory?.length, hasHiddenMessages]);
+  }, [currentTalk?.conversationHistory?.length, hasHiddenMessages]);
 
   // Handler to load earlier messages
   const handleLoadEarlierMessages = useCallback(() => {
     setShowAllMessages(true);
   }, []);
 
-  // Memoize session loading state to prevent re-renders
-  const isCurrentSessionLoading = useMemo(() => {
-    return currentSession ? isSessionLoading(currentSession.id) : false;
-  }, [currentSession, isSessionLoading]);
+  // Memoize talk loading state to prevent re-renders
+  const isCurrentTalkLoading = useMemo(() => {
+    return currentTalk ? isTalkLoading(currentTalk.id) : false;
+  }, [currentTalk, isTalkLoading]);
 
   // 新しいメッセージ送信ハンドラー（キューイング対応）
   const handleSendMessage = useCallback(
     async (message: string) => {
       if (!message.trim()) return;
 
-      // Create new session if none exists
-      let activeSession = currentSession;
-      if (!activeSession) {
+      // Create new talk if none exists
+      let activeTalk = currentTalk;
+      if (!activeTalk) {
         const defaultTitle = projectName || getDefaultTitleFromPath(workingDir);
-        activeSession = await createSession(defaultTitle, workingDir);
-        onSessionChange(activeSession.id);
+        activeTalk = await createTalk(defaultTitle, workingDir);
+        onTalkChange(activeTalk.id);
       }
 
-      // セッションがローディング中の場合はキューに追加
-      if (isSessionLoading(activeSession.id)) {
+      // トークがローディング中の場合はキューに追加
+      if (isTalkLoading(activeTalk.id)) {
         setMessageQueue((prev) => [...prev, message]);
         // キューに追加した後で入力と下書きをクリア
         setInput("");
-        clearDraftMessage(activeSession.id);
+        clearDraftMessage(activeTalk.id);
         return;
       }
 
       // 直接送信の場合も送信後に入力と下書きをクリア
       setInput("");
-      clearDraftMessage(activeSession.id);
-      await sendMessageInternal(message, activeSession.id);
+      clearDraftMessage(activeTalk.id);
+      await sendMessageInternal(message, activeTalk.id);
     },
     [
-      currentSession,
-      createSession,
-      onSessionChange,
+      currentTalk,
+      createTalk,
+      onTalkChange,
       projectName,
       workingDir,
       setInput,
-      isSessionLoading,
+      isTalkLoading,
       sendMessageInternal,
       clearDraftMessage,
     ],
@@ -486,7 +486,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               <VStack key={turn.id} gap={0} align="stretch">
                 <ConversationTurnDisplay
                   turn={turn}
-                  isSessionLoading={isCurrentSessionLoading}
+                  isSessionLoading={isCurrentTalkLoading}
                   activeJobs={activeJobs}
                 />
               </VStack>

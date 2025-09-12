@@ -1,18 +1,18 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ChakraProvider } from "@chakra-ui/react";
-import SessionInfo from "./SessionInfo";
-import type { Session } from "../types/api";
+import TalkInfo from "./TalkInfo";
+import type { Talk } from "../types/api";
 import { vi } from "vitest";
 
-// Mock the session utilities
-vi.mock("../utils/sessionUtils", () => ({
-  getSessionDisplayTitle: (title?: string, workingDir?: string) => {
+// Mock the talk utilities
+vi.mock("../utils/talkUtils", () => ({
+  getTalkDisplayTitle: (title?: string, workingDir?: string) => {
     if (title && title.trim() !== "") {
       return title.trim();
     }
     if (!workingDir || workingDir.trim() === "") {
-      return "Untitled Session";
+      return "Untitled Talk";
     }
     const cleanPath = workingDir.replace(/\/+$/, "");
     if (cleanPath === "" || cleanPath === "/") {
@@ -20,14 +20,14 @@ vi.mock("../utils/sessionUtils", () => ({
     }
     const pathParts = cleanPath.split("/");
     const lastPart = pathParts[pathParts.length - 1];
-    return lastPart || "Untitled Session";
+    return lastPart || "Untitled Talk";
   },
 }));
 
-// Mock session data
-const mockSession: Session = {
-  id: "test-session-123",
-  title: "Test Session",
+// Mock talk data
+const mockTalk: Talk = {
+  id: "test-talk-123",
+  title: "Test Talk",
   workingDir: "/home/user/project",
   conversationHistory: [],
   createdAt: new Date("2023-01-01T00:00:00Z"),
@@ -37,7 +37,7 @@ const mockSession: Session = {
 };
 
 const defaultProps = {
-  session: mockSession,
+  talk: mockTalk,
   workingDir: "/home/user/project",
   onWorkingDirChange: vi.fn(),
   onTitleChange: vi.fn(),
@@ -47,88 +47,88 @@ const renderWithChakra = (component: React.ReactElement) => {
   return render(<ChakraProvider>{component}</ChakraProvider>);
 };
 
-describe("SessionInfo Title Editing", () => {
+describe("TalkInfo Title Editing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  test("displays current session title in editable input", () => {
-    renderWithChakra(<SessionInfo {...defaultProps} />);
+  test("displays current talk title in editable input", () => {
+    renderWithChakra(<TalkInfo {...defaultProps} />);
 
-    const input = screen.getByDisplayValue("Test Session") as HTMLInputElement;
+    const input = screen.getByDisplayValue("Test Talk") as HTMLInputElement;
     expect(input).toBeInTheDocument();
-    expect(input.value).toBe("Test Session");
+    expect(input.value).toBe("Test Talk");
   });
 
   test("calls onTitleChange when input value changes", async () => {
     const mockOnTitleChange = vi.fn();
     renderWithChakra(
-      <SessionInfo {...defaultProps} onTitleChange={mockOnTitleChange} />,
+      <TalkInfo {...defaultProps} onTitleChange={mockOnTitleChange} />,
     );
 
-    const input = screen.getByPlaceholderText("Enter session title");
+    const input = screen.getByPlaceholderText("Enter talk title");
 
     // Type new title
-    fireEvent.change(input, { target: { value: "New Session Title" } });
+    fireEvent.change(input, { target: { value: "New Talk Title" } });
 
     expect(mockOnTitleChange).toHaveBeenCalledWith(
-      "test-session-123",
-      "New Session Title",
+      "test-talk-123",
+      "New Talk Title",
     );
   });
 
   test("handles empty title input gracefully", () => {
     const mockOnTitleChange = vi.fn();
     renderWithChakra(
-      <SessionInfo {...defaultProps} onTitleChange={mockOnTitleChange} />,
+      <TalkInfo {...defaultProps} onTitleChange={mockOnTitleChange} />,
     );
 
-    const input = screen.getByPlaceholderText("Enter session title");
+    const input = screen.getByPlaceholderText("Enter talk title");
 
     // Clear input completely
     fireEvent.change(input, { target: { value: "" } });
 
-    expect(mockOnTitleChange).toHaveBeenCalledWith("test-session-123", "");
+    expect(mockOnTitleChange).toHaveBeenCalledWith("test-talk-123", "");
   });
 
   test("handles whitespace-only title input", () => {
     const mockOnTitleChange = vi.fn();
     renderWithChakra(
-      <SessionInfo {...defaultProps} onTitleChange={mockOnTitleChange} />,
+      <TalkInfo {...defaultProps} onTitleChange={mockOnTitleChange} />,
     );
 
-    const input = screen.getByPlaceholderText("Enter session title");
+    const input = screen.getByPlaceholderText("Enter talk title");
 
     // Enter only whitespace
     fireEvent.change(input, { target: { value: "   " } });
 
-    expect(mockOnTitleChange).toHaveBeenCalledWith("test-session-123", "   ");
+    expect(mockOnTitleChange).toHaveBeenCalledWith("test-talk-123", "   ");
   });
 
-  test("does not call onTitleChange when session is null", () => {
+  test("does not call onTitleChange when talk is null", () => {
     const mockOnTitleChange = vi.fn();
     renderWithChakra(
-      <SessionInfo
+      <TalkInfo
         {...defaultProps}
-        session={undefined}
+        talk={undefined}
         onTitleChange={mockOnTitleChange}
       />,
     );
 
-    // Should show "No Active Session" instead of title editing UI
-    expect(screen.getByText("No Active Session")).toBeInTheDocument();
+    // Should show "No Active Talk" instead of title editing UI
+    expect(screen.getByText("No Active Talk")).toBeInTheDocument();
     expect(
-      screen.queryByPlaceholderText("Enter session title"),
+      screen.queryByPlaceholderText("Enter talk title"),
     ).not.toBeInTheDocument();
   });
 
   test("does not call onTitleChange when onTitleChange prop is undefined", () => {
     // This test just ensures the component doesn't crash when onTitleChange is undefined
     renderWithChakra(
-      <SessionInfo {...defaultProps} onTitleChange={undefined} />,
+      <TalkInfo {...defaultProps} onTitleChange={undefined} />,
     );
 
-    const input = screen.getByPlaceholderText("Enter session title");
+    const input = screen.getByPlaceholderText("Enter talk title");
 
     // This should not crash the component
     fireEvent.change(input, { target: { value: "Some Title" } });
@@ -137,21 +137,21 @@ describe("SessionInfo Title Editing", () => {
     expect(input).toBeInTheDocument();
   });
 
-  test("displays session metadata correctly", () => {
-    renderWithChakra(<SessionInfo {...defaultProps} />);
+  test("displays talk metadata correctly", () => {
+    renderWithChakra(<TalkInfo {...defaultProps} />);
 
     expect(screen.getByText("3t")).toBeInTheDocument(); // totalTurns with 't' suffix
     expect(screen.getByText("project")).toBeInTheDocument(); // workingDir directory name
   });
 
-  test("displays default title when session title is empty", () => {
-    const sessionWithoutTitle: Session = {
-      ...mockSession,
+  test("displays default title when talk title is empty", () => {
+    const talkWithoutTitle: Talk = {
+      ...mockTalk,
       title: undefined,
     };
 
     renderWithChakra(
-      <SessionInfo {...defaultProps} session={sessionWithoutTitle} />,
+      <TalkInfo {...defaultProps} talk={talkWithoutTitle} />,
     );
 
     // Should display the last directory name from workingDir
@@ -159,7 +159,7 @@ describe("SessionInfo Title Editing", () => {
   });
 
   test("Settings button toggles settings panel", () => {
-    renderWithChakra(<SessionInfo {...defaultProps} />);
+    renderWithChakra(<TalkInfo {...defaultProps} />);
 
     const settingsButton = screen.getByRole("button");
 

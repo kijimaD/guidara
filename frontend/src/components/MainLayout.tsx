@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import {
   Box,
   Flex,
@@ -18,14 +18,11 @@ import {
 import { FiMessageSquare, FiPlus, FiMenu } from "react-icons/fi";
 import SessionSidebar from "./SessionSidebar";
 import ChatInterface from "./ChatInterface";
-import NewSessionDialog from "./NewSessionDialog";
-import { useSession } from "../contexts/SessionContext";
+import NewTalkDialog from "./NewTalkDialog";
+import { useTalk } from "../contexts/TalkContext";
 
 const MainLayout: React.FC = () => {
-  const { sessions, createSession, getSession, updateSession } = useSession();
-  const [currentSessionId, setCurrentSessionId] = useState<
-    string | undefined
-  >();
+  const { talks, createTalk, updateTalk, currentTalk, setCurrentTalkId } = useTalk();
   const {
     isOpen: isNewSessionOpen,
     onOpen: onNewSessionOpen,
@@ -40,41 +37,37 @@ const MainLayout: React.FC = () => {
   // レスポンシブ対応：デスクトップかモバイルかを判定
   const isMobile = useBreakpointValue({ base: true, md: false });
 
-  // Auto-select the most recent session on first load
+  // Auto-select the most recent talk on first load
   useEffect(() => {
-    if (!currentSessionId && sessions.length > 0) {
-      const mostRecentSession = [...sessions].sort(
+    if (!currentTalk && talks.length > 0) {
+      const mostRecentTalk = [...talks].sort(
         (a, b) =>
           new Date(b.lastActivity).getTime() -
           new Date(a.lastActivity).getTime(),
       )[0];
-      setCurrentSessionId(mostRecentSession.id);
+      setCurrentTalkId(mostRecentTalk.id);
     }
-  }, [sessions, currentSessionId]);
+  }, [talks, currentTalk, setCurrentTalkId]);
 
-  const handleSessionSelect = (sessionId: string) => {
-    setCurrentSessionId(sessionId);
+  const handleTalkSelect = (talkId: string) => {
+    setCurrentTalkId(talkId);
   };
 
-  const handleNewSession = () => {
-    onNewSessionOpen();
+  const handleNewTalk = () => {
+    onNewSessionOpen(); // UI state remains the same for now
   };
 
-  const handleCreateSession = async (
+  const handleCreateTalk = async (
     projectName: string,
     workingDir: string,
   ) => {
-    const newSession = await createSession(projectName, workingDir);
-    setCurrentSessionId(newSession.id);
+    const newTalk = await createTalk(projectName, workingDir);
+    setCurrentTalkId(newTalk.id);
   };
 
-  // Get current session
-  const currentSession = currentSessionId
-    ? getSession(currentSessionId)
-    : undefined;
 
-  const handleSessionChange = (sessionId: string | undefined) => {
-    setCurrentSessionId(sessionId);
+  const handleTalkChange = (talkId: string | undefined) => {
+    setCurrentTalkId(talkId);
   };
 
   const EmptyState: React.FC = () => (
@@ -89,7 +82,7 @@ const MainLayout: React.FC = () => {
             Welcome to Guidara
           </Text>
           <Text color="gray.500" lineHeight="1.6">
-            Start a new conversation with Claude Code by creating a session.
+            Start a new conversation with Claude Code by creating a talk.
             Your conversations will appear in the sidebar for easy access.
           </Text>
         </VStack>
@@ -98,7 +91,7 @@ const MainLayout: React.FC = () => {
           leftIcon={<FiPlus />}
           colorScheme="blue"
           size="lg"
-          onClick={handleNewSession}
+          onClick={handleNewTalk}
         >
           Start New Session
         </Button>
@@ -116,8 +109,8 @@ const MainLayout: React.FC = () => {
           </Text>
           <VStack align="start" spacing={1} fontSize="sm" color="blue.700">
             <Text>• Set your working directory in settings</Text>
-            <Text>• Sessions are automatically saved locally</Text>
-            <Text>• Click on any session to resume conversation</Text>
+            <Text>• Talks are automatically saved locally</Text>
+            <Text>• Click on any talk to resume conversation</Text>
           </VStack>
         </Box>
       </VStack>
@@ -126,29 +119,29 @@ const MainLayout: React.FC = () => {
 
   const sidebarComponent = (
     <SessionSidebar
-      currentSessionId={currentSessionId}
-      onSessionSelect={(sessionId) => {
-        handleSessionSelect(sessionId);
+      currentTalkId={currentTalk?.id}
+      onTalkSelect={(talkId) => {
+        handleTalkSelect(talkId);
         if (isMobile) {
-          onSidebarClose(); // モバイルでセッション選択時にサイドバーを閉じる
+          onSidebarClose(); // モバイルでトーク選択時にサイドバーを閉じる
         }
       }}
-      onNewSession={() => {
-        handleNewSession();
+      onNewTalk={() => {
+        handleNewTalk();
         if (isMobile) {
-          onSidebarClose(); // モバイルで新規セッション作成時にサイドバーを閉じる
+          onSidebarClose(); // モバイルで新規トーク作成時にサイドバーを閉じる
         }
       }}
-      workingDir={currentSession?.workingDir || "/tmp"}
-      projectName={currentSession?.title || ""}
+      workingDir={currentTalk?.workingDir || "/tmp"}
+      projectName={currentTalk?.title || ""}
       onProjectNameChange={(name) => {
-        if (currentSession) {
-          updateSession(currentSession.id, { title: name });
+        if (currentTalk) {
+          updateTalk(currentTalk.id, { title: name });
         }
       }}
       onWorkingDirChange={(dir) => {
-        if (currentSession) {
-          updateSession(currentSession.id, { workingDir: dir });
+        if (currentTalk) {
+          updateTalk(currentTalk.id, { workingDir: dir });
         }
       }}
       isMobile={isMobile}
@@ -187,7 +180,7 @@ const MainLayout: React.FC = () => {
               leftIcon={<FiPlus />}
               size="sm"
               colorScheme="blue"
-              onClick={handleNewSession}
+              onClick={handleNewTalk}
             >
               New
             </Button>
@@ -196,10 +189,10 @@ const MainLayout: React.FC = () => {
 
         {/* チャットエリア */}
         <Box flex="1" position="relative">
-          {currentSessionId ? (
+          {currentTalk ? (
             <ChatInterface
-              sessionId={currentSessionId}
-              onSessionChange={handleSessionChange}
+              talkId={currentTalk.id}
+              onTalkChange={handleTalkChange}
             />
           ) : (
             <EmptyState />
@@ -225,11 +218,11 @@ const MainLayout: React.FC = () => {
         </Drawer>
       )}
 
-      {/* 新規セッションダイアログ */}
-      <NewSessionDialog
+      {/* 新規トークダイアログ */}
+      <NewTalkDialog
         isOpen={isNewSessionOpen}
         onClose={onNewSessionClose}
-        onCreate={handleCreateSession}
+        onCreate={handleCreateTalk}
       />
     </Flex>
   );

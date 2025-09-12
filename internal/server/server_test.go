@@ -18,7 +18,7 @@ import (
 	"guidara/internal/claude"
 	"guidara/internal/config"
 	"guidara/internal/generated"
-	"guidara/internal/session"
+	"guidara/internal/talk"
 )
 
 // モックAPIエグゼキューター
@@ -45,6 +45,14 @@ func (m *mockAPIExecutor) ExecuteWithTimeout(_ claude.QueryRequest, _ time.Durat
 		DurationMs: 1000,
 		NumTurns:   1,
 	}, nil
+}
+
+func stringPtr(s string) *string {
+	return &s
+}
+
+func outputFormatPtr(format generated.ClaudeQueryRequestOutputFormat) *generated.ClaudeQueryRequestOutputFormat {
+	return &format
 }
 
 func (m *mockAPIExecutor) ValidateSessionID(sessionID string) bool {
@@ -115,9 +123,9 @@ func TestClaudeQuerySuccess(t *testing.T) {
 
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "こんにちは",
-		OutputFormat: "json",
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -154,10 +162,10 @@ func TestClaudeQueryWithSession(t *testing.T) {
 
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "前の質問は何でしたか？",
-		SessionID:    "550e8400-e29b-41d4-a716-446655440000",
-		OutputFormat: "json",
+		TalkId:       stringPtr("550e8400-e29b-41d4-a716-446655440000"),
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -184,10 +192,10 @@ func TestClaudeQueryWithWorkingDir(t *testing.T) {
 
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "現在のディレクトリは？",
-		WorkingDir:   "/tmp/test",
-		OutputFormat: "json",
+		WorkingDir:   stringPtr("/tmp/test"),
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -213,9 +221,9 @@ func TestClaudeQueryBadRequest(t *testing.T) {
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
 	// 空のプロンプト
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "",
-		OutputFormat: "json",
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -252,10 +260,10 @@ func TestClaudeQueryInvalidSessionID(t *testing.T) {
 	cfg := &config.Config{Host: "localhost", Port: 8010}
 	server := NewGin(cfg, nil)
 
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "テスト",
-		SessionID:    "invalid-session-format",
-		OutputFormat: "json",
+		TalkId:       stringPtr("invalid-session-format"),
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -288,9 +296,9 @@ func TestClaudeQueryExecutionError(t *testing.T) {
 
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "エラーテスト",
-		OutputFormat: "json",
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -324,10 +332,10 @@ func TestClaudeQuerySessionBusy(t *testing.T) {
 
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "ビジーテスト",
-		SessionID:    "550e8400-e29b-41d4-a716-446655440001",
-		OutputFormat: "json",
+		TalkId:       stringPtr("550e8400-e29b-41d4-a716-446655440001"),
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -355,7 +363,7 @@ func TestClaudeQueryDefaultValues(t *testing.T) {
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
 	// OutputFormatなしのリクエスト
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt: "デフォルト値テスト",
 	}
 	jsonBody, _ := json.Marshal(requestBody)
@@ -409,7 +417,7 @@ func TestCreateSession(t *testing.T) {
 
 	// テスト用のセッションストレージを作成
 	tempDir := t.TempDir()
-	sessionStorage, err := session.NewStorage(tempDir)
+	sessionStorage, err := talk.NewStorage(tempDir)
 	require.NoError(t, err)
 
 	server := NewGinWithAPI(cfg, mockAPI, sessionStorage)
@@ -422,7 +430,7 @@ func TestCreateSession(t *testing.T) {
 	jsonBody, _ := json.Marshal(requestBody)
 
 	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/api/sessions", bytes.NewBuffer(jsonBody))
+	req, _ := http.NewRequest("POST", "/api/talks", bytes.NewBuffer(jsonBody))
 	req.Header.Set("Content-Type", "application/json")
 	server.Router.ServeHTTP(w, req)
 
@@ -456,7 +464,7 @@ func TestCreateSessionWithDefaults(t *testing.T) {
 
 	// テスト用のセッションストレージを作成
 	tempDir := t.TempDir()
-	sessionStorage, err := session.NewStorage(tempDir)
+	sessionStorage, err := talk.NewStorage(tempDir)
 	require.NoError(t, err)
 
 	server := NewGinWithAPI(cfg, mockAPI, sessionStorage)
@@ -466,7 +474,7 @@ func TestCreateSessionWithDefaults(t *testing.T) {
 	jsonBody, _ := json.Marshal(requestBody)
 
 	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/api/sessions", bytes.NewBuffer(jsonBody))
+	req, _ := http.NewRequest("POST", "/api/talks", bytes.NewBuffer(jsonBody))
 	req.Header.Set("Content-Type", "application/json")
 	server.Router.ServeHTTP(w, req)
 
@@ -488,7 +496,7 @@ func TestCreateSessionInvalidWorkingDir(t *testing.T) {
 
 	// テスト用のセッションストレージを作成
 	tempDir := t.TempDir()
-	sessionStorage, err := session.NewStorage(tempDir)
+	sessionStorage, err := talk.NewStorage(tempDir)
 	require.NoError(t, err)
 
 	server := NewGinWithAPI(cfg, mockAPI, sessionStorage)
@@ -500,7 +508,7 @@ func TestCreateSessionInvalidWorkingDir(t *testing.T) {
 	jsonBody, _ := json.Marshal(requestBody)
 
 	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/api/sessions", bytes.NewBuffer(jsonBody))
+	req, _ := http.NewRequest("POST", "/api/talks", bytes.NewBuffer(jsonBody))
 	req.Header.Set("Content-Type", "application/json")
 	server.Router.ServeHTTP(w, req)
 
@@ -521,14 +529,14 @@ func TestCreateSessionInvalidJSON(t *testing.T) {
 
 	// テスト用のセッションストレージを作成
 	tempDir := t.TempDir()
-	sessionStorage, err := session.NewStorage(tempDir)
+	sessionStorage, err := talk.NewStorage(tempDir)
 	require.NoError(t, err)
 
 	server := NewGinWithAPI(cfg, mockAPI, sessionStorage)
 
 	// 無効なJSONリクエスト
 	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/api/sessions", strings.NewReader(`{"invalid": json}`))
+	req, _ := http.NewRequest("POST", "/api/talks", strings.NewReader(`{"invalid": json}`))
 	req.Header.Set("Content-Type", "application/json")
 	server.Router.ServeHTTP(w, req)
 
@@ -559,10 +567,10 @@ func TestClaudeQueryAsync(t *testing.T) {
 
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "非同期テスト",
-		WorkingDir:   "/tmp",
-		OutputFormat: "json",
+		WorkingDir:   stringPtr("/tmp"),
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -596,11 +604,11 @@ func TestClaudeQueryAsyncWithSession(t *testing.T) {
 	mockAPI := &mockAPIExecutor{}
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "セッション付き非同期テスト",
-		SessionID:    "550e8400-e29b-41d4-a716-446655440000",
-		WorkingDir:   "/tmp",
-		OutputFormat: "json",
+		TalkId:       stringPtr("550e8400-e29b-41d4-a716-446655440000"),
+		WorkingDir:   stringPtr("/tmp"),
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -615,9 +623,9 @@ func TestClaudeQueryAsyncWithSession(t *testing.T) {
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	require.NoError(t, err)
 
-	// セッションIDが返されることを確認
-	assert.Contains(t, response, "sessionId")
-	assert.Equal(t, "550e8400-e29b-41d4-a716-446655440000", response["sessionId"])
+	// トークIDが返されることを確認
+	assert.Contains(t, response, "talkId")
+	assert.Equal(t, "550e8400-e29b-41d4-a716-446655440000", response["talkId"])
 }
 
 // TestClaudeQueryAsyncBadRequest tests async query with invalid request
@@ -627,9 +635,9 @@ func TestClaudeQueryAsyncBadRequest(t *testing.T) {
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
 	// 空のプロンプト
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "",
-		OutputFormat: "json",
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -653,9 +661,9 @@ func TestClaudeJobStatus(t *testing.T) {
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
 	// まず非同期ジョブを作成
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "ステータステスト",
-		OutputFormat: "json",
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -731,9 +739,9 @@ func TestClaudeJobResult(t *testing.T) {
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
 	// まず非同期ジョブを作成
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "結果テスト",
-		OutputFormat: "json",
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -803,9 +811,9 @@ func TestClaudeJobResultNotReady(t *testing.T) {
 	server := NewGinWithAPI(cfg, mockAPI, nil)
 
 	// 非同期ジョブを作成
-	requestBody := claude.QueryRequest{
+	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "長時間実行テスト",
-		OutputFormat: "json",
+		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 

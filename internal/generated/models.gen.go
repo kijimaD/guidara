@@ -57,11 +57,11 @@ type AsyncJobResponse struct {
 	// JobId Unique job identifier
 	JobId string `json:"jobId"`
 
-	// SessionId Session ID if applicable
-	SessionId *string `json:"sessionId,omitempty"`
-
 	// Status Current job status
 	Status AsyncJobResponseStatus `json:"status"`
+
+	// TalkId Talk ID if applicable
+	TalkId *string `json:"talkId,omitempty"`
 }
 
 // AsyncJobResponseStatus Current job status
@@ -81,8 +81,8 @@ type ClaudeQueryRequest struct {
 	// Prompt The query or task to send to Claude Code
 	Prompt string `json:"prompt"`
 
-	// SessionId Optional session ID for stateful conversation
-	SessionId *string `json:"sessionId,omitempty"`
+	// TalkId Optional talk ID for stateful conversation
+	TalkId *string `json:"talkId,omitempty"`
 
 	// WorkingDir Working directory path (must be absolute)
 	WorkingDir *string `json:"workingDir,omitempty"`
@@ -114,7 +114,7 @@ type ClaudeQueryResponse struct {
 	// Result Claude Code response text
 	Result string `json:"result"`
 
-	// SessionId Session ID for conversation continuation
+	// SessionId Talk ID for conversation continuation
 	SessionId string `json:"session_id"`
 
 	// Subtype Response subtype
@@ -170,9 +170,9 @@ type ConversationTurn struct {
 	Usage map[string]interface{} `json:"usage"`
 }
 
-// CreateSessionRequest defines model for CreateSessionRequest.
-type CreateSessionRequest struct {
-	// ProjectName Optional project name for the session
+// CreateTalkRequest defines model for CreateTalkRequest.
+type CreateTalkRequest struct {
+	// ProjectName Optional project name for the talk
 	ProjectName *string `json:"projectName,omitempty"`
 
 	// WorkingDir Working directory path (must be absolute)
@@ -214,37 +214,37 @@ type JobStatusResponse struct {
 		Percentage *int `json:"percentage,omitempty"`
 	} `json:"progress,omitempty"`
 
-	// SessionId Session ID if applicable
-	SessionId *string `json:"sessionId,omitempty"`
-
 	// StartedAt Job start timestamp
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 
 	// Status Current job status
 	Status JobStatusResponseStatus `json:"status"`
+
+	// TalkId Talk ID if applicable
+	TalkId *string `json:"talkId,omitempty"`
 }
 
 // JobStatusResponseStatus Current job status
 type JobStatusResponseStatus string
 
-// SessionDetailResponse defines model for SessionDetailResponse.
-type SessionDetailResponse struct {
+// TalkDetailResponse defines model for TalkDetailResponse.
+type TalkDetailResponse struct {
 	// AllowDangerous Allow dangerous operations flag
 	AllowDangerous *bool `json:"allowDangerous,omitempty"`
 
 	// ConversationHistory Complete conversation history
 	ConversationHistory []ConversationTurn `json:"conversationHistory"`
 
-	// CreatedAt Session creation timestamp
+	// CreatedAt Talk creation timestamp
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Id Unique session identifier (UUID v4)
+	// Id Unique talk identifier (UUID v4)
 	Id string `json:"id"`
 
 	// LastActivity Last activity timestamp
 	LastActivity time.Time `json:"lastActivity"`
 
-	// Title Session title/project name
+	// Title Talk title/project name
 	Title *string `json:"title,omitempty"`
 
 	// TotalTurns Total number of conversation turns
@@ -254,27 +254,30 @@ type SessionDetailResponse struct {
 	WorkingDir string `json:"workingDir"`
 }
 
-// SessionListResponse defines model for SessionListResponse.
-type SessionListResponse struct {
-	// Sessions List of session metadata
-	Sessions []SessionMetadata `json:"sessions"`
+// TalkListResponse defines model for TalkListResponse.
+type TalkListResponse struct {
+	// Talks List of talk metadata
+	Talks *[]TalkMetadata `json:"talks,omitempty"`
 }
 
-// SessionMetadata defines model for SessionMetadata.
-type SessionMetadata struct {
-	// CreatedAt Session creation timestamp
+// TalkMetadata defines model for TalkMetadata.
+type TalkMetadata struct {
+	// ClaudeCodeSessionId Associated Claude Code session identifier
+	ClaudeCodeSessionId *string `json:"claudeCodeSessionId,omitempty"`
+
+	// CreatedAt Talk creation timestamp
 	CreatedAt time.Time `json:"createdAt"`
 
-	// FileSize Session file size in bytes
+	// FileSize Talk file size in bytes
 	FileSize int `json:"fileSize"`
 
-	// Id Unique session identifier (UUID v4)
+	// Id Unique talk identifier (UUID v4)
 	Id string `json:"id"`
 
 	// LastActivity Last activity timestamp
 	LastActivity time.Time `json:"lastActivity"`
 
-	// Title Session title/project name
+	// Title Talk title/project name
 	Title *string `json:"title,omitempty"`
 
 	// TotalTurns Total number of conversation turns
@@ -284,15 +287,15 @@ type SessionMetadata struct {
 	WorkingDir string `json:"workingDir"`
 }
 
-// SessionResponse defines model for SessionResponse.
-type SessionResponse struct {
+// TalkResponse defines model for TalkResponse.
+type TalkResponse struct {
 	// AllowDangerous Allow dangerous operations flag
 	AllowDangerous *bool `json:"allowDangerous,omitempty"`
 
-	// CreatedAt Session creation timestamp
+	// CreatedAt Talk creation timestamp
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Id Unique session identifier (UUID v4)
+	// Id Unique talk identifier (UUID v4)
 	Id string `json:"id"`
 
 	// LastActivity Last activity timestamp
@@ -308,29 +311,29 @@ type SessionResponse struct {
 	WorkingDir string `json:"workingDir"`
 }
 
-// UpdateSessionAllowDangerousRequest defines model for UpdateSessionAllowDangerousRequest.
-type UpdateSessionAllowDangerousRequest struct {
+// UpdateTalkAllowDangerousRequest defines model for UpdateTalkAllowDangerousRequest.
+type UpdateTalkAllowDangerousRequest struct {
 	// AllowDangerous Allow dangerous operations flag
 	AllowDangerous bool `json:"allowDangerous"`
 }
 
-// UpdateSessionTitleRequest defines model for UpdateSessionTitleRequest.
-type UpdateSessionTitleRequest struct {
-	// Title New title for the session
+// UpdateTalkTitleRequest defines model for UpdateTalkTitleRequest.
+type UpdateTalkTitleRequest struct {
+	// Title New title for the talk
 	Title string `json:"title"`
 }
 
 // ClaudeQueryAsyncJSONRequestBody defines body for ClaudeQueryAsync for application/json ContentType.
 type ClaudeQueryAsyncJSONRequestBody = ClaudeQueryRequest
 
-// CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
-type CreateSessionJSONRequestBody = CreateSessionRequest
+// CreateTalkJSONRequestBody defines body for CreateTalk for application/json ContentType.
+type CreateTalkJSONRequestBody = CreateTalkRequest
 
-// UpdateSessionAllowDangerousJSONRequestBody defines body for UpdateSessionAllowDangerous for application/json ContentType.
-type UpdateSessionAllowDangerousJSONRequestBody = UpdateSessionAllowDangerousRequest
+// UpdateTalkAllowDangerousJSONRequestBody defines body for UpdateTalkAllowDangerous for application/json ContentType.
+type UpdateTalkAllowDangerousJSONRequestBody = UpdateTalkAllowDangerousRequest
 
-// UpdateSessionTitleJSONRequestBody defines body for UpdateSessionTitle for application/json ContentType.
-type UpdateSessionTitleJSONRequestBody = UpdateSessionTitleRequest
+// UpdateTalkTitleJSONRequestBody defines body for UpdateTalkTitle for application/json ContentType.
+type UpdateTalkTitleJSONRequestBody = UpdateTalkTitleRequest
 
 // Getter for additional properties for ClaudeQueryResponse_PermissionDenials_Item. Returns the specified
 // element and whether it was found

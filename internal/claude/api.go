@@ -38,13 +38,14 @@ func NewAPIExecutor(cfg *config.Config) *APIExecutor {
 
 // QueryRequest represents a request to Claude Code API
 type QueryRequest struct {
-	Prompt       string `json:"prompt" binding:"required"`
-	WorkingDir   string `json:"workingDir,omitempty"`
-	SessionID    string `json:"sessionId,omitempty"`
-	Continue     bool   `json:"continue,omitempty"`
-	Model        string `json:"model,omitempty"`
-	OutputFormat string `json:"outputFormat,omitempty"` // "text", "json", "stream-json"
-	Dangerous    bool   `json:"dangerous,omitempty"`    // Enable dangerous operations
+	Prompt           string `json:"prompt" binding:"required"`
+	WorkingDir       string `json:"workingDir,omitempty"`
+	SessionID        string `json:"sessionId,omitempty"`        // Claude Code session ID
+	GuidaraSessionID string `json:"guidaraSessionId,omitempty"` // Original Guidara session ID
+	Continue         bool   `json:"continue,omitempty"`
+	Model            string `json:"model,omitempty"`
+	OutputFormat     string `json:"outputFormat,omitempty"` // "text", "json", "stream-json"
+	Dangerous        bool   `json:"dangerous,omitempty"`    // Enable dangerous operations
 }
 
 // QueryResponse represents Claude Code API response

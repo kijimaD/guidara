@@ -18,13 +18,13 @@ import {
 } from "@chakra-ui/react";
 import DirectorySelector from "./DirectorySelector";
 
-interface NewSessionDialogProps {
+interface NewTalkDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onCreate: (projectName: string, workingDir: string) => void;
 }
 
-const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
+const NewTalkDialog: React.FC<NewTalkDialogProps> = ({
   isOpen,
   onClose,
   onCreate,
@@ -36,7 +36,7 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
   const handleCreate = () => {
     // Use project name or a default based on directory
     const finalProjectName =
-      projectName.trim() || workingDir.split("/").pop() || "New Session";
+      projectName.trim() || workingDir.split("/").pop() || "New Talk";
     const finalWorkingDir = workingDir.trim() || "/tmp";
 
     onCreate(finalProjectName, finalWorkingDir);
@@ -60,7 +60,7 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
     <Modal isOpen={isOpen} onClose={handleCancel} size="lg">
       <ModalOverlay />
       <ModalContent>
-        <ModalHeader>New Session</ModalHeader>
+        <ModalHeader>New Talk</ModalHeader>
         <ModalCloseButton />
         <ModalBody>
           <VStack spacing={4} align="stretch">
@@ -130,17 +130,17 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
               borderColor="blue.200"
             >
               <Text fontSize="sm" color="blue.800" mb={2}>
-                <strong>About Sessions:</strong>
+                <strong>About Talks:</strong>
               </Text>
               <VStack align="start" spacing={1} fontSize="xs" color="blue.700">
                 <Text>
-                  • Each session has its own project name and working directory
+                  • Each talk has its own project name and working directory
                 </Text>
                 <Text>
-                  • You can change these settings later in the session sidebar
+                  • You can change these settings later in the talk sidebar
                 </Text>
                 <Text>
-                  • Sessions are saved locally and persist between browser
+                  • Talks are saved locally and persist between browser
                   sessions
                 </Text>
               </VStack>
@@ -152,7 +152,7 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
             Cancel
           </Button>
           <Button colorScheme="blue" onClick={handleCreate}>
-            Create Session
+            Create Talk
           </Button>
         </ModalFooter>
       </ModalContent>
@@ -160,4 +160,4 @@ const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
   );
 };
 
-export default NewSessionDialog;
+export default NewTalkDialog;

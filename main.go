@@ -8,7 +8,7 @@ import (
 	"guidara/internal/config"
 	"guidara/internal/logger"
 	"guidara/internal/server"
-	"guidara/internal/session"
+	"guidara/internal/talk"
 )
 
 func main() {
@@ -24,7 +24,7 @@ func main() {
 	}
 
 	// セッションストレージを初期化
-	sessionStorage, err := session.NewStorage(cfg.SessionDirectory)
+	sessionStorage, err := talk.NewStorage(cfg.SessionDirectory)
 	if err != nil {
 		log.Fatalf("セッションストレージの初期化に失敗しました: %v", err)
 	}

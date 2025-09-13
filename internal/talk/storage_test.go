@@ -2,6 +2,7 @@ package talk
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -357,6 +358,56 @@ func TestCleanup(t *testing.T) {
 	}
 	if !storage.SessionExists("new-session") {
 		t.Error("New session should still exist")
+	}
+}
+
+// TestUpdateClaudeCodeSessionID Claude CodeセッションIDの更新をテストする
+func TestUpdateClaudeCodeSessionID(t *testing.T) {
+	tempDir := t.TempDir()
+	storage, err := NewStorage(tempDir)
+	if err != nil {
+		t.Fatalf("Failed to create storage: %v", err)
+	}
+
+	// テスト用セッションを作成
+	session := &Session{
+		ID:                  "test-session",
+		WorkingDir:          "/tmp/test",
+		ClaudeCodeSessionID: "old-session-id",
+		ConversationHistory: []ConversationTurn{},
+		CreatedAt:           time.Now(),
+		LastActivity:        time.Now(),
+	}
+
+	// セッションを保存
+	err = storage.SaveSession(session)
+	if err != nil {
+		t.Fatalf("Failed to save session: %v", err)
+	}
+
+	// Claude CodeセッションIDを更新
+	newClaudeSessionID := "new-session-id"
+	err = storage.UpdateClaudeCodeSessionID("test-session", newClaudeSessionID)
+	if err != nil {
+		t.Fatalf("Failed to update Claude Code session ID: %v", err)
+	}
+
+	// セッションを再読み込みして確認
+	loaded, err := storage.LoadSession("test-session")
+	if err != nil {
+		t.Fatalf("Failed to load session: %v", err)
+	}
+	if loaded.ClaudeCodeSessionID != newClaudeSessionID {
+		t.Errorf("Expected Claude Code session ID %s, got %s", newClaudeSessionID, loaded.ClaudeCodeSessionID)
+	}
+
+	// 存在しないセッションを更新しようとした場合はエラー
+	err = storage.UpdateClaudeCodeSessionID("non-existent", "some-id")
+	if err == nil {
+		t.Error("Expected error for non-existent session")
+	}
+	if !strings.Contains(err.Error(), "セッションの読み込みに失敗") {
+		t.Errorf("Expected error message to contain 'セッションの読み込みに失敗', got: %v", err)
 	}
 }
 

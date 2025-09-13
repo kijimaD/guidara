@@ -285,6 +285,21 @@ func (s *Storage) UpdateSessionAllowDangerous(sessionID string, allowDangerous b
 	return s.SaveSession(session)
 }
 
+// UpdateClaudeCodeSessionID Claude CodeセッションIDを更新する
+func (s *Storage) UpdateClaudeCodeSessionID(sessionID string, claudeCodeSessionID string) error {
+	// 既存セッションを読み込み
+	session, err := s.LoadSession(sessionID)
+	if err != nil {
+		return fmt.Errorf("セッションの読み込みに失敗: %w", err)
+	}
+
+	// Claude CodeセッションIDを更新
+	session.ClaudeCodeSessionID = claudeCodeSessionID
+
+	// セッションを保存
+	return s.SaveSession(session)
+}
+
 // SessionExists セッションが存在するかチェックする
 func (s *Storage) SessionExists(sessionID string) bool {
 	filePath := s.getSessionPath(sessionID)

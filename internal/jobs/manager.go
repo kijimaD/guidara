@@ -243,17 +243,18 @@ func (m *Manager) executeJob(job *Job) {
 
 		// Claude CodeセッションID管理
 		//
-		// 従来の方法:
-		// - Claude Codeが返すセッションIDを保存して再利用
-		// - 問題: --session-idで再実行すると"already in use"エラー
-		//
-		// 新しい戦略:
-		// - サーバ側で事前生成したUUIDを一貫して使用
-		// - --resumeで会話を継続（Claudeが新セッションIDを返すが履歴は継続）
-		// - メリット: セッションロックエラーの回避、簡素な管理
+		// Claude Codeの--resumeは新しいセッションIDを生成しつつ会話履歴を継続する
+		// この新しいセッションIDを次回の--resumeで使用する必要がある
 		if result.SessionID != "" && job.Request.SessionID != "" && result.SessionID != job.Request.SessionID {
-			fmt.Printf("[INFO] Claude returned new session ID %s, but continuing with %s\n",
+			fmt.Printf("[INFO] Claude returned new session ID %s (was %s), updating session storage\n",
 				result.SessionID, job.Request.SessionID)
+
+			// セッションストレージでClaude CodeセッションIDを更新
+			if job.SessionID != "" && m.sessionStorage != nil {
+				if err := m.sessionStorage.UpdateClaudeCodeSessionID(job.SessionID, result.SessionID); err != nil {
+					logger.LogError("Failed to update Claude Code session ID", fmt.Errorf("sessionId: %s, newClaudeSessionId: %s, error: %v", job.SessionID, result.SessionID, err))
+				}
+			}
 		}
 	}
 

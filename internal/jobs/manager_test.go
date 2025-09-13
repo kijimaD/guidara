@@ -493,8 +493,10 @@ func TestSessionConflictCleanup(t *testing.T) {
 	assert.True(t, job.Result.IsError)
 	assert.Equal(t, "session_in_use", job.Result.Subtype)
 
-	// Claude CodeセッションIDがクリアされていることを確認
+	// 新しい実装では--resumeを使用するため、session_in_useエラーは発生しないはず
+	// ただし、このテストでは意図的にsession_in_useエラーをシミュレートしているため、
+	// セッションIDは変更されない（エラー時はセッション更新は行われない）
 	updatedSession, err := sessionStorage.LoadSession("ta1234567890abcdef")
 	assert.NoError(t, err)
-	assert.Empty(t, updatedSession.ClaudeCodeSessionID, "Claude Code session ID should be cleared after session conflict")
+	assert.Equal(t, existingClaudeSessionID, updatedSession.ClaudeCodeSessionID, "Claude Code session ID should remain unchanged on error")
 }

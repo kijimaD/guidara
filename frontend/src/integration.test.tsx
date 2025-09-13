@@ -1,7 +1,7 @@
 import {
   ClaudeApi,
   HealthApi,
-  ClaudeQueryRequestOutputFormatEnum,
+  OutputFormat,
 } from "./generated/api";
 
 // APIクライアントのモック
@@ -34,7 +34,7 @@ describe("Integration Tests", () => {
         prompt: "TypeScript + React フロントエンドの実装をテストしてください",
         workingDir: "/home/violet/Project/guidara/frontend",
         sessionId: "integration-test-session",
-        outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
+        outputFormat: OutputFormat.Json,
       },
 
       // バックエンドからのレスポンス
@@ -98,7 +98,7 @@ describe("Integration Tests", () => {
       // エラーリクエスト
       errorRequest: {
         prompt: "", // 空のプロンプト
-        outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
+        outputFormat: OutputFormat.Json,
       },
 
       // エラーレスポンス
@@ -152,7 +152,7 @@ describe("Integration Tests", () => {
       continueRequest: {
         prompt: "前の会話を続けてください",
         sessionId: "new-session-123",
-        outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
+        outputFormat: OutputFormat.Json,
       },
 
       // LocalStorageメタデータ

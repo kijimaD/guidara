@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"guidara/internal/claude"
+	"guidara/internal/talk"
 )
 
 // モックAPIエグゼキューター
@@ -19,6 +20,7 @@ type mockAPIExecutor struct {
 	mockResponse   *claude.QueryResponse
 	mockError      error
 	executionDelay time.Duration
+	responses      map[string]*claude.QueryResponse // プロンプト別のレスポンスマップ
 }
 
 func (m *mockAPIExecutor) ExecuteWithTimeout(req claude.QueryRequest, _ time.Duration) (*claude.QueryResponse, error) {
@@ -55,6 +57,13 @@ func (m *mockAPIExecutor) Execute(ctx context.Context, req claude.QueryRequest) 
 		case <-time.After(m.executionDelay):
 		case <-ctx.Done():
 			return nil, ctx.Err()
+		}
+	}
+
+	// プロンプト別のレスポンスをチェック
+	if m.responses != nil {
+		if response, exists := m.responses[req.Prompt]; exists {
+			return response, nil
 		}
 	}
 
@@ -349,4 +358,143 @@ func TestConcurrentJobExecution(t *testing.T) {
 		assert.NoError(t, err, "ジョブ %d の結果取得にエラーが発生", i)
 		assert.NotNil(t, result, "ジョブ %d の結果が存在すべき", i)
 	}
+}
+
+func TestSessionConflictPrevention(t *testing.T) {
+	mockAPI := &mockAPIExecutor{}
+	manager := NewManager(mockAPI, nil)
+
+	claudeSessionID := "test-claude-session-123"
+
+	// 最初のジョブを開始 - Claude Codeセッションを使用
+	req1 := claude.QueryRequest{
+		Prompt:    "First job",
+		SessionID: claudeSessionID,
+	}
+
+	jobID1, err := manager.StartJob(req1)
+	require.NoError(t, err)
+	assert.NotEmpty(t, jobID1)
+
+	// 同じClaude Codeセッションで2番目のジョブを開始しようとする
+	req2 := claude.QueryRequest{
+		Prompt:    "Second job",
+		SessionID: claudeSessionID,
+	}
+
+	jobID2, err := manager.StartJob(req2)
+	assert.Error(t, err, "同じClaude Codeセッションでの並行実行はエラーになるべき")
+	assert.Empty(t, jobID2)
+	assert.Contains(t, err.Error(), "already in use", "エラーメッセージにセッション使用中が含まれるべき")
+
+	// 最初のジョブが完了するまで待つ
+	for attempt := 0; attempt < 50; attempt++ {
+		job, err := manager.GetJobStatus(jobID1)
+		if err == nil && job != nil && (job.Status == StatusCompleted || job.Status == StatusFailed) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	// 最初のジョブが完了した後は、同じセッションで新しいジョブを開始できる
+	req3 := claude.QueryRequest{
+		Prompt:    "Third job",
+		SessionID: claudeSessionID,
+	}
+
+	jobID3, err := manager.StartJob(req3)
+	assert.NoError(t, err, "最初のジョブ完了後は同じセッションで新しいジョブを開始できるべき")
+	assert.NotEmpty(t, jobID3)
+}
+
+func TestDifferentSessionsConcurrency(t *testing.T) {
+	mockAPI := &mockAPIExecutor{}
+	manager := NewManager(mockAPI, nil)
+
+	// 異なるClaude Codeセッションでは並行実行可能
+	req1 := claude.QueryRequest{
+		Prompt:    "Job with session 1",
+		SessionID: "claude-session-1",
+	}
+
+	req2 := claude.QueryRequest{
+		Prompt:    "Job with session 2",
+		SessionID: "claude-session-2",
+	}
+
+	jobID1, err1 := manager.StartJob(req1)
+	jobID2, err2 := manager.StartJob(req2)
+
+	assert.NoError(t, err1, "異なるセッションでの並行実行はエラーにならないべき")
+	assert.NoError(t, err2, "異なるセッションでの並行実行はエラーにならないべき")
+	assert.NotEmpty(t, jobID1)
+	assert.NotEmpty(t, jobID2)
+}
+
+func TestSessionConflictCleanup(t *testing.T) {
+	mockAPI := &mockAPIExecutor{
+		responses: make(map[string]*claude.QueryResponse),
+	}
+
+	// セッションストレージのモックを作成
+	tempDir := t.TempDir()
+	sessionStorage, err := talk.NewStorage(tempDir)
+	require.NoError(t, err)
+
+	manager := NewManager(mockAPI, sessionStorage)
+
+	// テスト用セッションを作成（既存のClaude Codeセッション付き）
+	existingClaudeSessionID := "existing-claude-session-123"
+	session := &talk.Session{
+		ID:                  "ta1234567890abcdef",
+		ClaudeCodeSessionID: &existingClaudeSessionID,
+		WorkingDir:          "/tmp",
+		CreatedAt:           time.Now(),
+		LastActivity:        time.Now(),
+	}
+	err = sessionStorage.SaveSession(session)
+	require.NoError(t, err)
+
+	// セッション競合エラーを返すモックを設定
+	mockAPI.responses["session conflict"] = &claude.QueryResponse{
+		Type:    "error",
+		Subtype: "session_in_use",
+		IsError: true,
+		Error:   "Session is already in use by another process",
+	}
+
+	// セッション競合が発生するリクエスト
+	req := claude.QueryRequest{
+		Prompt:           "session conflict",
+		GuidaraSessionID: "ta1234567890abcdef",
+		SessionID:        existingClaudeSessionID,
+	}
+
+	jobID, err := manager.StartJob(req)
+	require.NoError(t, err)
+
+	// ジョブが完了するまで待つ
+	var job *Job
+	for attempt := 0; attempt < 50; attempt++ {
+		var err error
+		job, err = manager.GetJobStatus(jobID)
+		if err == nil && job != nil && (job.Status == StatusFailed || job.Status == StatusCompleted) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	// ジョブが失敗していることを確認
+	require.NotNil(t, job, "Job should not be nil")
+	assert.Equal(t, StatusFailed, job.Status)
+
+	// ジョブのResultからエラー詳細を確認
+	require.NotNil(t, job.Result, "Job result should not be nil")
+	assert.True(t, job.Result.IsError)
+	assert.Equal(t, "session_in_use", job.Result.Subtype)
+
+	// Claude CodeセッションIDがクリアされていることを確認
+	updatedSession, err := sessionStorage.LoadSession("ta1234567890abcdef")
+	assert.NoError(t, err)
+	assert.Nil(t, updatedSession.ClaudeCodeSessionID, "Claude Code session ID should be cleared after session conflict")
 }

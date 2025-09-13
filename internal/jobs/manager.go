@@ -77,6 +77,13 @@ func NewManager(claudeAPI claude.APIExecutorInterface, sessionStorage *talk.Stor
 
 // StartJob starts a new async job and returns the job ID
 func (m *Manager) StartJob(req claude.QueryRequest) (string, error) {
+	// 同一Claude Codeセッションで実行中のジョブがあるかチェック
+	if req.SessionID != "" {
+		if runningJobID := m.findRunningJobByClaudeSession(req.SessionID); runningJobID != "" {
+			return "", fmt.Errorf("claude Code session '%s' is already in use by job '%s'", req.SessionID, runningJobID)
+		}
+	}
+
 	jobID := m.generateJobID()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
@@ -86,7 +93,7 @@ func (m *Manager) StartJob(req claude.QueryRequest) (string, error) {
 		Status:    StatusPending,
 		CreatedAt: time.Now(),
 		Request:   req,
-		SessionID: req.SessionID,
+		SessionID: req.GuidaraSessionID, // talkIDを使用
 		ctx:       ctx,
 		cancel:    cancel,
 	}
@@ -96,7 +103,7 @@ func (m *Manager) StartJob(req claude.QueryRequest) (string, error) {
 	m.mutex.Unlock()
 
 	// ジョブ開始をログに記録
-	logger.LogJobStart(jobID, req.SessionID, req.Prompt, req.WorkingDir)
+	logger.LogJobStart(jobID, req.GuidaraSessionID, req.Prompt, req.WorkingDir)
 
 	// バックグラウンドでジョブを実行
 	go m.executeJob(job)
@@ -181,8 +188,11 @@ func (m *Manager) executeJob(job *Job) {
 	m.mutex.Unlock()
 
 	// デバッグ: リクエスト内容を確認
-	fmt.Printf("[DEBUG] Job %s - GuidaraSessionID: %s, ClaudeSessionID: %s\n",
+	fmt.Printf("[DEBUG] Job %s - TalkID: %s, ClaudeSessionID: %s\n",
 		job.ID, job.Request.GuidaraSessionID, job.Request.SessionID)
+
+	// ジョブIDをリクエストに設定
+	job.Request.JobID = job.ID
 
 	// Claude Code APIを実行
 	result, err := m.claudeAPI.Execute(job.ctx, job.Request)
@@ -222,22 +232,28 @@ func (m *Manager) executeJob(job *Job) {
 			job.Error = result.Error
 			success = false
 			errorMsg = result.Error
+
+			// セッション競合エラーの場合のログ出力
+			// 現在の実装では--resumeを使用するため、このエラーは発生しないはず
+			if result.Subtype == "session_in_use" && job.Request.GuidaraSessionID != "" {
+				fmt.Printf("[WARNING] Session conflict for talk %s with Claude session %s\n",
+					job.Request.GuidaraSessionID, job.Request.SessionID)
+			}
 		}
 
-		// Claude CodeのセッションIDを保存 (GuidaraセッションIDがある場合)
-		if job.Request.GuidaraSessionID != "" && result.SessionID != "" &&
-			result.SessionID != job.Request.GuidaraSessionID && m.sessionStorage != nil {
-			// Guidaraセッションを取得
-			if session, err := m.sessionStorage.LoadSession(job.Request.GuidaraSessionID); err == nil {
-				// Claude Code セッションIDが未設定または異なる場合は更新
-				if session.ClaudeCodeSessionID == nil || *session.ClaudeCodeSessionID != result.SessionID {
-					session.ClaudeCodeSessionID = &result.SessionID
-					if updateErr := m.sessionStorage.SaveSession(session); updateErr != nil {
-						// ログに記録するが、ジョブの成功は維持
-						fmt.Printf("Warning: Claude Code セッションID保存失敗: %v\n", updateErr)
-					}
-				}
-			}
+		// Claude CodeセッションID管理の新しい戦略
+		//
+		// 従来の方法:
+		// - Claude Codeが返すセッションIDを保存して再利用
+		// - 問題: --session-idで再実行すると"already in use"エラー
+		//
+		// 新しい戦略:
+		// - サーバ側で事前生成したUUIDを一貫して使用
+		// - --resumeで会話を継続（Claudeが新セッションIDを返すが履歴は継続）
+		// - メリット: セッションロックエラーの回避、簡素な管理
+		if result.SessionID != "" && job.Request.SessionID != "" && result.SessionID != job.Request.SessionID {
+			fmt.Printf("[INFO] Claude returned new session ID %s, but continuing with %s\n",
+				result.SessionID, job.Request.SessionID)
 		}
 	}
 
@@ -366,4 +382,19 @@ func (m *Manager) GetJobCount() int {
 	m.mutex.RLock()
 	defer m.mutex.RUnlock()
 	return len(m.jobs)
+}
+
+// findRunningJobByClaudeSession finds a running job that uses the specified Claude Code session ID
+func (m *Manager) findRunningJobByClaudeSession(claudeSessionID string) string {
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
+
+	for jobID, job := range m.jobs {
+		// 実行中またはペンディング状態のジョブをチェック
+		if (job.Status == StatusPending || job.Status == StatusRunning) &&
+			job.Request.SessionID == claudeSessionID {
+			return jobID
+		}
+	}
+	return ""
 }

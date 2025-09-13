@@ -2,7 +2,7 @@
 export type {
   ClaudeQueryRequest,
   ClaudeQueryResponse,
-  ClaudeQueryResponseUsage,
+  TokenUsage,
   HealthResponse,
   CreateTalkRequest,
   TalkResponse,
@@ -15,7 +15,7 @@ export type {
 
 // Re-export generated values and classes
 export {
-  ClaudeQueryRequestOutputFormatEnum,
+  OutputFormat,
   Configuration,
   ClaudeApi,
   HealthApi,
@@ -34,7 +34,7 @@ export interface ConversationTurn {
   prompt: string;
   response: string;
   timestamp: Date;
-  duration_ms: number;
+  durationMs: number;
   usage: {
     input_tokens?: number;
     output_tokens?: number;
@@ -51,6 +51,7 @@ export interface Talk {
   lastActivity: Date;
   totalTurns: number;
   allowDangerous: boolean;
+  claudeCodeSessionId?: string; // Claude Code session ID for session continuity
 }
 
 // Directory listing types

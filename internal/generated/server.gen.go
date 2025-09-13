@@ -18,10 +18,10 @@ type ServerInterface interface {
 	ClaudeQueryAsync(c *gin.Context)
 	// Get async job result
 	// (GET /api/claude/result/{jobId})
-	ClaudeJobResult(c *gin.Context, jobId string)
+	ClaudeJobResult(c *gin.Context, jobId JobId)
 	// Get async job status
 	// (GET /api/claude/status/{jobId})
-	ClaudeJobStatus(c *gin.Context, jobId string)
+	ClaudeJobStatus(c *gin.Context, jobId JobId)
 	// List all talks
 	// (GET /api/talks)
 	ListTalks(c *gin.Context)
@@ -30,16 +30,16 @@ type ServerInterface interface {
 	CreateTalk(c *gin.Context)
 	// Delete a talk
 	// (DELETE /api/talks/{talkId})
-	DeleteTalk(c *gin.Context, talkId string)
+	DeleteTalk(c *gin.Context, talkId TalkId)
 	// Get a specific talk
 	// (GET /api/talks/{talkId})
-	GetTalk(c *gin.Context, talkId string)
+	GetTalk(c *gin.Context, talkId TalkId)
 	// Update talk allow dangerous flag
 	// (PATCH /api/talks/{talkId}/allow-dangerous)
-	UpdateTalkAllowDangerous(c *gin.Context, talkId string)
+	UpdateTalkAllowDangerous(c *gin.Context, talkId TalkId)
 	// Update talk title
 	// (PATCH /api/talks/{talkId}/title)
-	UpdateTalkTitle(c *gin.Context, talkId string)
+	UpdateTalkTitle(c *gin.Context, talkId TalkId)
 	// Health check endpoint
 	// (GET /health)
 	HealthCheck(c *gin.Context)
@@ -73,7 +73,7 @@ func (siw *ServerInterfaceWrapper) ClaudeJobResult(c *gin.Context) {
 	var err error
 
 	// ------------- Path parameter "jobId" -------------
-	var jobId string
+	var jobId JobId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "jobId", c.Param("jobId"), &jobId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
@@ -97,7 +97,7 @@ func (siw *ServerInterfaceWrapper) ClaudeJobStatus(c *gin.Context) {
 	var err error
 
 	// ------------- Path parameter "jobId" -------------
-	var jobId string
+	var jobId JobId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "jobId", c.Param("jobId"), &jobId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
@@ -147,7 +147,7 @@ func (siw *ServerInterfaceWrapper) DeleteTalk(c *gin.Context) {
 	var err error
 
 	// ------------- Path parameter "talkId" -------------
-	var talkId string
+	var talkId TalkId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "talkId", c.Param("talkId"), &talkId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
@@ -171,7 +171,7 @@ func (siw *ServerInterfaceWrapper) GetTalk(c *gin.Context) {
 	var err error
 
 	// ------------- Path parameter "talkId" -------------
-	var talkId string
+	var talkId TalkId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "talkId", c.Param("talkId"), &talkId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
@@ -195,7 +195,7 @@ func (siw *ServerInterfaceWrapper) UpdateTalkAllowDangerous(c *gin.Context) {
 	var err error
 
 	// ------------- Path parameter "talkId" -------------
-	var talkId string
+	var talkId TalkId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "talkId", c.Param("talkId"), &talkId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {
@@ -219,7 +219,7 @@ func (siw *ServerInterfaceWrapper) UpdateTalkTitle(c *gin.Context) {
 	var err error
 
 	// ------------- Path parameter "talkId" -------------
-	var talkId string
+	var talkId TalkId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "talkId", c.Param("talkId"), &talkId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
 	if err != nil {

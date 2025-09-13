@@ -9,250 +9,340 @@ import (
 	"time"
 )
 
-// Defines values for AsyncJobResponseStatus.
+// Defines values for HealthStatus.
 const (
-	AsyncJobResponseStatusCompleted AsyncJobResponseStatus = "completed"
-	AsyncJobResponseStatusFailed    AsyncJobResponseStatus = "failed"
-	AsyncJobResponseStatusPending   AsyncJobResponseStatus = "pending"
-	AsyncJobResponseStatusRunning   AsyncJobResponseStatus = "running"
+	Ok HealthStatus = "ok"
 )
 
-// Defines values for ClaudeQueryRequestOutputFormat.
+// Defines values for JobStatus.
 const (
-	Json       ClaudeQueryRequestOutputFormat = "json"
-	StreamJson ClaudeQueryRequestOutputFormat = "stream-json"
-	Text       ClaudeQueryRequestOutputFormat = "text"
+	JobStatusCompleted JobStatus = "completed"
+	JobStatusFailed    JobStatus = "failed"
+	JobStatusPending   JobStatus = "pending"
+	JobStatusRunning   JobStatus = "running"
 )
 
-// Defines values for HealthResponseStatus.
+// Defines values for ModelName.
 const (
-	Ok HealthResponseStatus = "ok"
+	ClaudeHaiku   ModelName = "claude-haiku"
+	ClaudeOpus    ModelName = "claude-opus"
+	ClaudeSonnet4 ModelName = "claude-sonnet-4"
 )
 
-// Defines values for JobStatusResponseStatus.
+// Defines values for OutputFormat.
 const (
-	JobStatusResponseStatusCompleted JobStatusResponseStatus = "completed"
-	JobStatusResponseStatusFailed    JobStatusResponseStatus = "failed"
-	JobStatusResponseStatusPending   JobStatusResponseStatus = "pending"
-	JobStatusResponseStatusRunning   JobStatusResponseStatus = "running"
+	Json       OutputFormat = "json"
+	StreamJson OutputFormat = "stream-json"
+	Text       OutputFormat = "text"
 )
+
+// Defines values for ResponseSubtype.
+const (
+	ExecutionError  ResponseSubtype = "execution_error"
+	SessionInUse    ResponseSubtype = "session_in_use"
+	SystemError     ResponseSubtype = "system_error"
+	TextResponse    ResponseSubtype = "text_response"
+	ValidationError ResponseSubtype = "validation_error"
+)
+
+// Defines values for ResponseType.
+const (
+	ResponseTypeError   ResponseType = "error"
+	ResponseTypePending ResponseType = "pending"
+	ResponseTypeResult  ResponseType = "result"
+)
+
+// AllowDangerous Allow dangerous operations flag
+type AllowDangerous = bool
 
 // ApiError defines model for ApiError.
 type ApiError struct {
 	// Details Additional error details
 	Details *map[string]interface{} `json:"details,omitempty"`
 
-	// Error Error code
-	Error string `json:"error"`
+	// Error API error code
+	Error ApiErrorCode `json:"error"`
 
 	// Message Human-readable error message
-	Message string `json:"message"`
+	Message ApiErrorMessage `json:"message"`
 }
+
+// ApiErrorCode API error code
+type ApiErrorCode = string
+
+// ApiErrorMessage Human-readable error message
+type ApiErrorMessage = string
+
+// AssistantResponse Assistant response text
+type AssistantResponse = string
 
 // AsyncJobResponse defines model for AsyncJobResponse.
 type AsyncJobResponse struct {
-	// CreatedAt Job creation timestamp
-	CreatedAt time.Time `json:"createdAt"`
+	// CreatedAt ISO 8601 timestamp
+	CreatedAt Timestamp `json:"createdAt"`
 
 	// JobId Unique job identifier
-	JobId string `json:"jobId"`
+	JobId JobIdField `json:"jobId"`
 
-	// Status Current job status
-	Status AsyncJobResponseStatus `json:"status"`
+	// Status Job execution status
+	Status JobStatus `json:"status"`
 
-	// TalkId Talk ID if applicable
-	TalkId *string `json:"talkId,omitempty"`
+	// TalkId Talk ID - Guidara conversation identifier (ta + 16 hex chars)
+	TalkId *TalkId `json:"talkId,omitempty"`
 }
 
-// AsyncJobResponseStatus Current job status
-type AsyncJobResponseStatus string
+// ClaudeCodeSessionId Associated Claude Code session identifier
+type ClaudeCodeSessionId = string
 
 // ClaudeQueryRequest defines model for ClaudeQueryRequest.
 type ClaudeQueryRequest struct {
 	// Continue Continue from previous conversation without specific session ID
-	Continue *bool `json:"continue,omitempty"`
+	Continue *ContinueFlag `json:"continue,omitempty"`
 
-	// Model Optional Claude model to use
-	Model *string `json:"model,omitempty"`
+	// Model Claude model name to use
+	Model *ModelName `json:"model,omitempty"`
 
-	// OutputFormat Output format preference
-	OutputFormat *ClaudeQueryRequestOutputFormat `json:"outputFormat,omitempty"`
+	// OutputFormat Response format preference
+	OutputFormat *OutputFormat `json:"outputFormat,omitempty"`
 
-	// Prompt The query or task to send to Claude Code
-	Prompt string `json:"prompt"`
+	// Prompt User input prompt or query text
+	Prompt Prompt `json:"prompt"`
 
-	// TalkId Optional talk ID for stateful conversation
-	TalkId *string `json:"talkId,omitempty"`
+	// SessionId Claude Code session ID for conversation continuity
+	SessionId *SessionId `json:"sessionId,omitempty"`
+
+	// TalkId Talk ID - Guidara conversation identifier (ta + 16 hex chars)
+	TalkId TalkId `json:"talkId"`
 
 	// WorkingDir Working directory path (must be absolute)
-	WorkingDir *string `json:"workingDir,omitempty"`
+	WorkingDir *WorkingDirectory `json:"workingDir,omitempty"`
 }
-
-// ClaudeQueryRequestOutputFormat Output format preference
-type ClaudeQueryRequestOutputFormat string
 
 // ClaudeQueryResponse defines model for ClaudeQueryResponse.
 type ClaudeQueryResponse struct {
-	// DurationApiMs API processing time in milliseconds
-	DurationApiMs *int `json:"duration_api_ms,omitempty"`
+	// DurationApiMs Duration in milliseconds
+	DurationApiMs *DurationMs `json:"durationApiMs,omitempty"`
 
-	// DurationMs Total execution time in milliseconds
-	DurationMs int `json:"duration_ms"`
+	// DurationMs Duration in milliseconds
+	DurationMs DurationMs `json:"durationMs"`
 
-	// Error Error message if is_error is true
-	Error *string `json:"error,omitempty"`
+	// Error Error message text
+	Error *ErrorMessage `json:"error,omitempty"`
 
-	// IsError Whether this response indicates an error
-	IsError bool `json:"is_error"`
+	// IsError Indicates if the response represents an error state
+	IsError IsError `json:"isError"`
 
 	// NumTurns Number of conversation turns
-	NumTurns int `json:"num_turns"`
+	NumTurns NumTurns `json:"numTurns"`
 
 	// PermissionDenials List of permission denials during execution
-	PermissionDenials *[]ClaudeQueryResponse_PermissionDenials_Item `json:"permission_denials,omitempty"`
+	PermissionDenials *PermissionDenials `json:"permissionDenials,omitempty"`
 
-	// Result Claude Code response text
-	Result string `json:"result"`
+	// Result Main response text content
+	Result ResultText `json:"result"`
 
-	// SessionId Talk ID for conversation continuation
-	SessionId string `json:"session_id"`
+	// Subtype Detailed response subtype
+	Subtype ResponseSubtype `json:"subtype"`
 
-	// Subtype Response subtype
-	Subtype string `json:"subtype"`
+	// TalkId Talk ID - Guidara conversation identifier (ta + 16 hex chars)
+	TalkId *TalkId `json:"talkId,omitempty"`
 
-	// Type Response type
-	Type string `json:"type"`
+	// Type Response type classification
+	Type ResponseType `json:"type"`
 
-	// Usage Token usage information
-	Usage ClaudeQueryResponse_Usage `json:"usage"`
+	// Usage Token usage statistics
+	Usage TokenUsage `json:"usage"`
 
 	// Uuid Unique response identifier
-	Uuid string `json:"uuid"`
+	Uuid UUID `json:"uuid"`
 }
 
-// ClaudeQueryResponse_PermissionDenials_Item defines model for ClaudeQueryResponse.permission_denials.Item.
-type ClaudeQueryResponse_PermissionDenials_Item struct {
-	Reason               *string                `json:"reason,omitempty"`
-	Tool                 *string                `json:"tool,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-"`
-}
-
-// ClaudeQueryResponse_Usage Token usage information
-type ClaudeQueryResponse_Usage struct {
-	CacheRead            *int                   `json:"cache_read,omitempty"`
-	CacheWrite           *int                   `json:"cache_write,omitempty"`
-	InputTokens          *int                   `json:"input_tokens,omitempty"`
-	OutputTokens         *int                   `json:"output_tokens,omitempty"`
-	AdditionalProperties map[string]interface{} `json:"-"`
-}
+// ContinueFlag Continue from previous conversation without specific session ID
+type ContinueFlag = bool
 
 // ConversationTurn defines model for ConversationTurn.
 type ConversationTurn struct {
-	// DurationMs Turn duration in milliseconds
-	DurationMs int `json:"duration_ms"`
+	// DurationMs Duration in milliseconds
+	DurationMs DurationMs `json:"durationMs"`
 
-	// Error Error message if turn failed
-	Error *string `json:"error,omitempty"`
+	// Error Error message text
+	Error *ErrorMessage `json:"error,omitempty"`
 
 	// Id Unique turn identifier
-	Id string `json:"id"`
+	Id TurnId `json:"id"`
 
-	// Prompt User prompt
-	Prompt string `json:"prompt"`
+	// Prompt User input prompt or query text
+	Prompt Prompt `json:"prompt"`
 
-	// Response Assistant response
-	Response string `json:"response"`
+	// Response Assistant response text
+	Response AssistantResponse `json:"response"`
 
-	// Timestamp Turn timestamp
-	Timestamp time.Time `json:"timestamp"`
+	// Timestamp ISO 8601 timestamp
+	Timestamp Timestamp `json:"timestamp"`
 
-	// Usage Token usage information
-	Usage map[string]interface{} `json:"usage"`
+	// Usage Token usage statistics
+	Usage TokenUsage `json:"usage"`
 }
 
 // CreateTalkRequest defines model for CreateTalkRequest.
 type CreateTalkRequest struct {
-	// ProjectName Optional project name for the talk
-	ProjectName *string `json:"projectName,omitempty"`
+	// ProjectName Project name
+	ProjectName *ProjectName `json:"projectName,omitempty"`
 
 	// WorkingDir Working directory path (must be absolute)
-	WorkingDir *string `json:"workingDir,omitempty"`
+	WorkingDir *WorkingDirectory `json:"workingDir,omitempty"`
 }
+
+// DenialReason Permission denial reason
+type DenialReason = string
+
+// DurationMs Duration in milliseconds
+type DurationMs = int
+
+// ErrorMessage Error message text
+type ErrorMessage = string
+
+// FileSize File size in bytes
+type FileSize = int
 
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
-	// Service Service name
-	Service string `json:"service"`
+	// Service Service name identifier
+	Service ServiceName `json:"service"`
 
-	// Status Health status
-	Status HealthResponseStatus `json:"status"`
+	// Status Health check status
+	Status HealthStatus `json:"status"`
 }
 
-// HealthResponseStatus Health status
-type HealthResponseStatus string
+// HealthStatus Health check status
+type HealthStatus string
+
+// IsError Indicates if the response represents an error state
+type IsError = bool
+
+// JobId Job identifier for async operations
+type JobId = string
+
+// JobIdField Unique job identifier
+type JobIdField = string
+
+// JobStatus Job execution status
+type JobStatus string
 
 // JobStatusResponse defines model for JobStatusResponse.
 type JobStatusResponse struct {
-	// CompletedAt Job completion timestamp (if completed)
-	CompletedAt *time.Time `json:"completedAt,omitempty"`
+	// CompletedAt ISO 8601 timestamp
+	CompletedAt *Timestamp `json:"completedAt,omitempty"`
 
-	// CreatedAt Job creation timestamp
-	CreatedAt time.Time `json:"createdAt"`
+	// CreatedAt ISO 8601 timestamp
+	CreatedAt Timestamp `json:"createdAt"`
 
-	// Error Error message if status is failed
-	Error *string `json:"error,omitempty"`
+	// Error Error message text
+	Error *ErrorMessage `json:"error,omitempty"`
 
 	// JobId Unique job identifier
-	JobId string `json:"jobId"`
+	JobId JobIdField `json:"jobId"`
 
 	// Progress Progress information
 	Progress *struct {
 		// Message Current progress message
-		Message *string `json:"message,omitempty"`
+		Message *ProgressMessage `json:"message,omitempty"`
 
-		// Percentage Completion percentage (if available)
-		Percentage *int `json:"percentage,omitempty"`
+		// Percentage Completion percentage
+		Percentage *ProgressPercentage `json:"percentage,omitempty"`
 	} `json:"progress,omitempty"`
 
-	// StartedAt Job start timestamp
-	StartedAt *time.Time `json:"startedAt,omitempty"`
+	// StartedAt ISO 8601 timestamp
+	StartedAt *Timestamp `json:"startedAt,omitempty"`
 
-	// Status Current job status
-	Status JobStatusResponseStatus `json:"status"`
+	// Status Job execution status
+	Status JobStatus `json:"status"`
 
-	// TalkId Talk ID if applicable
-	TalkId *string `json:"talkId,omitempty"`
+	// TalkId Talk ID - Guidara conversation identifier (ta + 16 hex chars)
+	TalkId *TalkId `json:"talkId,omitempty"`
 }
 
-// JobStatusResponseStatus Current job status
-type JobStatusResponseStatus string
+// ModelName Claude model name to use
+type ModelName string
+
+// NumTurns Number of conversation turns
+type NumTurns = int
+
+// OutputFormat Response format preference
+type OutputFormat string
+
+// PermissionDenial Permission denial information
+type PermissionDenial struct {
+	// Reason Permission denial reason
+	Reason *DenialReason `json:"reason,omitempty"`
+
+	// Tool Tool name
+	Tool                 *ToolName              `json:"tool,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// PermissionDenials List of permission denials during execution
+type PermissionDenials = []PermissionDenial
+
+// ProgressMessage Current progress message
+type ProgressMessage = string
+
+// ProgressPercentage Completion percentage
+type ProgressPercentage = int
+
+// ProjectName Project name
+type ProjectName = string
+
+// Prompt User input prompt or query text
+type Prompt = string
+
+// ResponseSubtype Detailed response subtype
+type ResponseSubtype string
+
+// ResponseType Response type classification
+type ResponseType string
+
+// ResultText Main response text content
+type ResultText = string
+
+// ServiceName Service name identifier
+type ServiceName = string
+
+// SessionId Claude Code session ID for conversation continuity
+type SessionId = string
 
 // TalkDetailResponse defines model for TalkDetailResponse.
 type TalkDetailResponse struct {
 	// AllowDangerous Allow dangerous operations flag
-	AllowDangerous *bool `json:"allowDangerous,omitempty"`
+	AllowDangerous *AllowDangerous `json:"allowDangerous,omitempty"`
+
+	// ClaudeCodeSessionId Associated Claude Code session identifier
+	ClaudeCodeSessionId *ClaudeCodeSessionId `json:"claudeCodeSessionId,omitempty"`
 
 	// ConversationHistory Complete conversation history
 	ConversationHistory []ConversationTurn `json:"conversationHistory"`
 
-	// CreatedAt Talk creation timestamp
-	CreatedAt time.Time `json:"createdAt"`
+	// CreatedAt ISO 8601 timestamp
+	CreatedAt Timestamp `json:"createdAt"`
 
-	// Id Unique talk identifier (UUID v4)
-	Id string `json:"id"`
+	// Id Talk ID - Guidara conversation identifier (ta + 16 hex chars)
+	Id TalkId `json:"id"`
 
-	// LastActivity Last activity timestamp
-	LastActivity time.Time `json:"lastActivity"`
+	// LastActivity ISO 8601 timestamp
+	LastActivity Timestamp `json:"lastActivity"`
 
 	// Title Talk title/project name
-	Title *string `json:"title,omitempty"`
+	Title *TalkTitle `json:"title,omitempty"`
 
 	// TotalTurns Total number of conversation turns
-	TotalTurns int `json:"totalTurns"`
+	TotalTurns TotalTurns `json:"totalTurns"`
 
-	// WorkingDir Working directory path
-	WorkingDir string `json:"workingDir"`
+	// WorkingDir Working directory path (must be absolute)
+	WorkingDir WorkingDirectory `json:"workingDir"`
 }
+
+// TalkId Talk ID - Guidara conversation identifier (ta + 16 hex chars)
+type TalkId = string
 
 // TalkListResponse defines model for TalkListResponse.
 type TalkListResponse struct {
@@ -263,65 +353,95 @@ type TalkListResponse struct {
 // TalkMetadata defines model for TalkMetadata.
 type TalkMetadata struct {
 	// ClaudeCodeSessionId Associated Claude Code session identifier
-	ClaudeCodeSessionId *string `json:"claudeCodeSessionId,omitempty"`
+	ClaudeCodeSessionId *ClaudeCodeSessionId `json:"claudeCodeSessionId,omitempty"`
 
-	// CreatedAt Talk creation timestamp
-	CreatedAt time.Time `json:"createdAt"`
+	// CreatedAt ISO 8601 timestamp
+	CreatedAt Timestamp `json:"createdAt"`
 
-	// FileSize Talk file size in bytes
-	FileSize int `json:"fileSize"`
+	// FileSize File size in bytes
+	FileSize FileSize `json:"fileSize"`
 
-	// Id Unique talk identifier (UUID v4)
-	Id string `json:"id"`
+	// Id Talk ID - Guidara conversation identifier (ta + 16 hex chars)
+	Id TalkId `json:"id"`
 
-	// LastActivity Last activity timestamp
-	LastActivity time.Time `json:"lastActivity"`
+	// LastActivity ISO 8601 timestamp
+	LastActivity Timestamp `json:"lastActivity"`
 
 	// Title Talk title/project name
-	Title *string `json:"title,omitempty"`
+	Title *TalkTitle `json:"title,omitempty"`
 
 	// TotalTurns Total number of conversation turns
-	TotalTurns int `json:"totalTurns"`
+	TotalTurns TotalTurns `json:"totalTurns"`
 
-	// WorkingDir Working directory path
-	WorkingDir string `json:"workingDir"`
+	// WorkingDir Working directory path (must be absolute)
+	WorkingDir WorkingDirectory `json:"workingDir"`
 }
 
 // TalkResponse defines model for TalkResponse.
 type TalkResponse struct {
 	// AllowDangerous Allow dangerous operations flag
-	AllowDangerous *bool `json:"allowDangerous,omitempty"`
+	AllowDangerous *AllowDangerous `json:"allowDangerous,omitempty"`
 
-	// CreatedAt Talk creation timestamp
-	CreatedAt time.Time `json:"createdAt"`
+	// CreatedAt ISO 8601 timestamp
+	CreatedAt Timestamp `json:"createdAt"`
 
-	// Id Unique talk identifier (UUID v4)
-	Id string `json:"id"`
+	// Id Talk ID - Guidara conversation identifier (ta + 16 hex chars)
+	Id TalkId `json:"id"`
 
-	// LastActivity Last activity timestamp
-	LastActivity *time.Time `json:"lastActivity,omitempty"`
+	// LastActivity ISO 8601 timestamp
+	LastActivity *Timestamp `json:"lastActivity,omitempty"`
 
 	// ProjectName Project name
-	ProjectName *string `json:"projectName,omitempty"`
+	ProjectName *ProjectName `json:"projectName,omitempty"`
 
 	// TotalTurns Total number of conversation turns
-	TotalTurns int `json:"totalTurns"`
+	TotalTurns TotalTurns `json:"totalTurns"`
 
-	// WorkingDir Working directory path
-	WorkingDir string `json:"workingDir"`
+	// WorkingDir Working directory path (must be absolute)
+	WorkingDir WorkingDirectory `json:"workingDir"`
 }
+
+// TalkTitle Talk title/project name
+type TalkTitle = string
+
+// Timestamp ISO 8601 timestamp
+type Timestamp = time.Time
+
+// TokenUsage Token usage statistics
+type TokenUsage struct {
+	CacheRead            *int                   `json:"cacheRead,omitempty"`
+	CacheWrite           *int                   `json:"cacheWrite,omitempty"`
+	InputTokens          *int                   `json:"inputTokens,omitempty"`
+	OutputTokens         *int                   `json:"outputTokens,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// ToolName Tool name
+type ToolName = string
+
+// TotalTurns Total number of conversation turns
+type TotalTurns = int
+
+// TurnId Unique turn identifier
+type TurnId = string
+
+// UUID Unique response identifier
+type UUID = string
 
 // UpdateTalkAllowDangerousRequest defines model for UpdateTalkAllowDangerousRequest.
 type UpdateTalkAllowDangerousRequest struct {
 	// AllowDangerous Allow dangerous operations flag
-	AllowDangerous bool `json:"allowDangerous"`
+	AllowDangerous AllowDangerous `json:"allowDangerous"`
 }
 
 // UpdateTalkTitleRequest defines model for UpdateTalkTitleRequest.
 type UpdateTalkTitleRequest struct {
-	// Title New title for the talk
-	Title string `json:"title"`
+	// Title Talk title/project name
+	Title TalkTitle `json:"title"`
 }
+
+// WorkingDirectory Working directory path (must be absolute)
+type WorkingDirectory = string
 
 // ClaudeQueryAsyncJSONRequestBody defines body for ClaudeQueryAsync for application/json ContentType.
 type ClaudeQueryAsyncJSONRequestBody = ClaudeQueryRequest
@@ -335,25 +455,25 @@ type UpdateTalkAllowDangerousJSONRequestBody = UpdateTalkAllowDangerousRequest
 // UpdateTalkTitleJSONRequestBody defines body for UpdateTalkTitle for application/json ContentType.
 type UpdateTalkTitleJSONRequestBody = UpdateTalkTitleRequest
 
-// Getter for additional properties for ClaudeQueryResponse_PermissionDenials_Item. Returns the specified
+// Getter for additional properties for PermissionDenial. Returns the specified
 // element and whether it was found
-func (a ClaudeQueryResponse_PermissionDenials_Item) Get(fieldName string) (value interface{}, found bool) {
+func (a PermissionDenial) Get(fieldName string) (value interface{}, found bool) {
 	if a.AdditionalProperties != nil {
 		value, found = a.AdditionalProperties[fieldName]
 	}
 	return
 }
 
-// Setter for additional properties for ClaudeQueryResponse_PermissionDenials_Item
-func (a *ClaudeQueryResponse_PermissionDenials_Item) Set(fieldName string, value interface{}) {
+// Setter for additional properties for PermissionDenial
+func (a *PermissionDenial) Set(fieldName string, value interface{}) {
 	if a.AdditionalProperties == nil {
 		a.AdditionalProperties = make(map[string]interface{})
 	}
 	a.AdditionalProperties[fieldName] = value
 }
 
-// Override default JSON handling for ClaudeQueryResponse_PermissionDenials_Item to handle AdditionalProperties
-func (a *ClaudeQueryResponse_PermissionDenials_Item) UnmarshalJSON(b []byte) error {
+// Override default JSON handling for PermissionDenial to handle AdditionalProperties
+func (a *PermissionDenial) UnmarshalJSON(b []byte) error {
 	object := make(map[string]json.RawMessage)
 	err := json.Unmarshal(b, &object)
 	if err != nil {
@@ -390,8 +510,8 @@ func (a *ClaudeQueryResponse_PermissionDenials_Item) UnmarshalJSON(b []byte) err
 	return nil
 }
 
-// Override default JSON handling for ClaudeQueryResponse_PermissionDenials_Item to handle AdditionalProperties
-func (a ClaudeQueryResponse_PermissionDenials_Item) MarshalJSON() ([]byte, error) {
+// Override default JSON handling for PermissionDenial to handle AdditionalProperties
+func (a PermissionDenial) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
 
@@ -418,61 +538,61 @@ func (a ClaudeQueryResponse_PermissionDenials_Item) MarshalJSON() ([]byte, error
 	return json.Marshal(object)
 }
 
-// Getter for additional properties for ClaudeQueryResponse_Usage. Returns the specified
+// Getter for additional properties for TokenUsage. Returns the specified
 // element and whether it was found
-func (a ClaudeQueryResponse_Usage) Get(fieldName string) (value interface{}, found bool) {
+func (a TokenUsage) Get(fieldName string) (value interface{}, found bool) {
 	if a.AdditionalProperties != nil {
 		value, found = a.AdditionalProperties[fieldName]
 	}
 	return
 }
 
-// Setter for additional properties for ClaudeQueryResponse_Usage
-func (a *ClaudeQueryResponse_Usage) Set(fieldName string, value interface{}) {
+// Setter for additional properties for TokenUsage
+func (a *TokenUsage) Set(fieldName string, value interface{}) {
 	if a.AdditionalProperties == nil {
 		a.AdditionalProperties = make(map[string]interface{})
 	}
 	a.AdditionalProperties[fieldName] = value
 }
 
-// Override default JSON handling for ClaudeQueryResponse_Usage to handle AdditionalProperties
-func (a *ClaudeQueryResponse_Usage) UnmarshalJSON(b []byte) error {
+// Override default JSON handling for TokenUsage to handle AdditionalProperties
+func (a *TokenUsage) UnmarshalJSON(b []byte) error {
 	object := make(map[string]json.RawMessage)
 	err := json.Unmarshal(b, &object)
 	if err != nil {
 		return err
 	}
 
-	if raw, found := object["cache_read"]; found {
+	if raw, found := object["cacheRead"]; found {
 		err = json.Unmarshal(raw, &a.CacheRead)
 		if err != nil {
-			return fmt.Errorf("error reading 'cache_read': %w", err)
+			return fmt.Errorf("error reading 'cacheRead': %w", err)
 		}
-		delete(object, "cache_read")
+		delete(object, "cacheRead")
 	}
 
-	if raw, found := object["cache_write"]; found {
+	if raw, found := object["cacheWrite"]; found {
 		err = json.Unmarshal(raw, &a.CacheWrite)
 		if err != nil {
-			return fmt.Errorf("error reading 'cache_write': %w", err)
+			return fmt.Errorf("error reading 'cacheWrite': %w", err)
 		}
-		delete(object, "cache_write")
+		delete(object, "cacheWrite")
 	}
 
-	if raw, found := object["input_tokens"]; found {
+	if raw, found := object["inputTokens"]; found {
 		err = json.Unmarshal(raw, &a.InputTokens)
 		if err != nil {
-			return fmt.Errorf("error reading 'input_tokens': %w", err)
+			return fmt.Errorf("error reading 'inputTokens': %w", err)
 		}
-		delete(object, "input_tokens")
+		delete(object, "inputTokens")
 	}
 
-	if raw, found := object["output_tokens"]; found {
+	if raw, found := object["outputTokens"]; found {
 		err = json.Unmarshal(raw, &a.OutputTokens)
 		if err != nil {
-			return fmt.Errorf("error reading 'output_tokens': %w", err)
+			return fmt.Errorf("error reading 'outputTokens': %w", err)
 		}
-		delete(object, "output_tokens")
+		delete(object, "outputTokens")
 	}
 
 	if len(object) != 0 {
@@ -489,36 +609,36 @@ func (a *ClaudeQueryResponse_Usage) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Override default JSON handling for ClaudeQueryResponse_Usage to handle AdditionalProperties
-func (a ClaudeQueryResponse_Usage) MarshalJSON() ([]byte, error) {
+// Override default JSON handling for TokenUsage to handle AdditionalProperties
+func (a TokenUsage) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
 
 	if a.CacheRead != nil {
-		object["cache_read"], err = json.Marshal(a.CacheRead)
+		object["cacheRead"], err = json.Marshal(a.CacheRead)
 		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'cache_read': %w", err)
+			return nil, fmt.Errorf("error marshaling 'cacheRead': %w", err)
 		}
 	}
 
 	if a.CacheWrite != nil {
-		object["cache_write"], err = json.Marshal(a.CacheWrite)
+		object["cacheWrite"], err = json.Marshal(a.CacheWrite)
 		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'cache_write': %w", err)
+			return nil, fmt.Errorf("error marshaling 'cacheWrite': %w", err)
 		}
 	}
 
 	if a.InputTokens != nil {
-		object["input_tokens"], err = json.Marshal(a.InputTokens)
+		object["inputTokens"], err = json.Marshal(a.InputTokens)
 		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'input_tokens': %w", err)
+			return nil, fmt.Errorf("error marshaling 'inputTokens': %w", err)
 		}
 	}
 
 	if a.OutputTokens != nil {
-		object["output_tokens"], err = json.Marshal(a.OutputTokens)
+		object["outputTokens"], err = json.Marshal(a.OutputTokens)
 		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'output_tokens': %w", err)
+			return nil, fmt.Errorf("error marshaling 'outputTokens': %w", err)
 		}
 	}
 

@@ -1,5 +1,5 @@
 import { ClaudeApi, HealthApi } from "../generated/api";
-import { ClaudeQueryRequestOutputFormatEnum } from "../generated/api";
+import { OutputFormat } from "../generated/api";
 
 // APIクライアントのモック
 vi.mock("../generated/api");
@@ -19,7 +19,7 @@ describe("ApiContext", () => {
       prompt: "テストプロンプト",
       workingDir: "/tmp",
       sessionId: "test-session-123",
-      outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
+      outputFormat: OutputFormat.Json,
       model: "claude-3-sonnet",
       continue: false,
     };
@@ -92,9 +92,9 @@ describe("ApiContext", () => {
   });
 
   test("OutputFormat列挙型の確認", () => {
-    expect(ClaudeQueryRequestOutputFormatEnum.Json).toBe("json");
-    expect(ClaudeQueryRequestOutputFormatEnum.Text).toBe("text");
-    expect(ClaudeQueryRequestOutputFormatEnum.StreamJson).toBe("stream-json");
+    expect(OutputFormat.Json).toBe("json");
+    expect(OutputFormat.Text).toBe("text");
+    expect(OutputFormat.StreamJson).toBe("stream-json");
   });
 
   test("エラーハンドリングの型確認", () => {

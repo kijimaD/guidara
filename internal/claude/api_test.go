@@ -21,8 +21,6 @@ func TestNewAPIExecutor(t *testing.T) {
 	executor := NewAPIExecutor(cfg)
 	assert.NotNil(t, executor)
 	assert.Equal(t, cfg, executor.config)
-	assert.NotNil(t, executor.activeSessions)
-	assert.Empty(t, executor.activeSessions)
 }
 
 // TestValidateSessionID tests session ID validation
@@ -41,28 +39,28 @@ func TestValidateSessionID(t *testing.T) {
 			expected:  true,
 		},
 		{
-			name:      "有効なUUID形式",
-			sessionID: "550e8400-e29b-41d4-a716-446655440000",
+			name:      "有効な新形式（ta + 16文字hex）",
+			sessionID: "ta1234567890abcdef",
 			expected:  true,
 		},
 		{
-			name:      "無効な形式（ハイフンなし）",
-			sessionID: "550e8400e29b41d4a716446655440000",
+			name:      "無効な形式（taプレフィックスなし）",
+			sessionID: "1234567890abcdef12",
 			expected:  false,
 		},
 		{
-			name:      "無効な形式（パーツ不足）",
-			sessionID: "550e8400-e29b-41d4-a716",
+			name:      "無効な形式（長さ不足）",
+			sessionID: "ta1234567890abcde",
 			expected:  false,
 		},
 		{
-			name:      "無効な形式（パーツ過多）",
-			sessionID: "550e8400-e29b-41d4-a716-446655440000-extra",
+			name:      "無効な形式（長さ過多）",
+			sessionID: "ta1234567890abcdef0",
 			expected:  false,
 		},
 		{
-			name:      "無効な形式（長さ間違い）",
-			sessionID: "550e8400-e29b-41d4-a716-44665544000",
+			name:      "無効な形式（非hex文字）",
+			sessionID: "ta1234567890abcdeg",
 			expected:  false,
 		},
 	}
@@ -102,7 +100,7 @@ func TestQueryRequest(t *testing.T) {
 			name: "セッションIDあり",
 			request: QueryRequest{
 				Prompt:       "継続質問",
-				SessionID:    "550e8400-e29b-41d4-a716-446655440000",
+				SessionID:    "ta1234567890abcdef",
 				OutputFormat: "json",
 			},
 			valid: true,
@@ -194,32 +192,6 @@ func TestSessionBusyResponse(t *testing.T) {
 	assert.Equal(t, "session_busy", busyResponse.Subtype)
 	assert.True(t, busyResponse.IsError)
 	assert.Contains(t, busyResponse.Error, "busy")
-}
-
-// TestSessionManagement tests session management logic
-func TestSessionManagement(t *testing.T) {
-	cfg := &config.Config{}
-	executor := NewAPIExecutor(cfg)
-
-	// セッション追加
-	sessionID1 := "session-1"
-	sessionID2 := "session-2"
-
-	// アクティブセッションの確認（初期状態）
-	assert.Empty(t, executor.activeSessions)
-
-	// セッションが存在しない場合はfalse
-	assert.False(t, executor.activeSessions[sessionID1])
-	assert.False(t, executor.activeSessions[sessionID2])
-
-	// セッション追加のシミュレーション
-	executor.activeSessions[sessionID1] = true
-	assert.True(t, executor.activeSessions[sessionID1])
-	assert.False(t, executor.activeSessions[sessionID2])
-
-	// セッション削除のシミュレーション
-	delete(executor.activeSessions, sessionID1)
-	assert.False(t, executor.activeSessions[sessionID1])
 }
 
 // TestGetSessions tests session listing (placeholder)
@@ -460,7 +432,7 @@ func TestUsageTracking(t *testing.T) {
 func BenchmarkValidateSessionID(b *testing.B) {
 	cfg := &config.Config{}
 	executor := NewAPIExecutor(cfg)
-	sessionID := "550e8400-e29b-41d4-a716-446655440000"
+	sessionID := "ta1234567890abcdef"
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

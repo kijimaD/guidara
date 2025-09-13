@@ -9,8 +9,15 @@ import (
 	"time"
 )
 
-// Logger is the global structured logger instance
-var Logger *slog.Logger
+// Logger instances for different log types
+var (
+	// Logger is the global structured logger instance (general logs)
+	Logger *slog.Logger
+	// APILogger is for API server related logs
+	APILogger *slog.Logger
+	// ClaudeLogger is for Claude Code related logs
+	ClaudeLogger *slog.Logger
+)
 
 // ConversationLog represents a conversation log entry
 type ConversationLog struct {
@@ -53,27 +60,38 @@ type APIResponseLog struct {
 	CacheHit     bool              `json:"cache_hit,omitempty"`
 }
 
-// Init initializes the structured logger with both stdout and file output
+// Init initializes the structured loggers with separate files for different log types
 func Init(logDir string) error {
 	// ログディレクトリを作成
 	if err := os.MkdirAll(logDir, 0755); err != nil {
 		return err
 	}
 
-	// ログファイルパスを生成（日付ベース）
-	logFile := filepath.Join(logDir, "guidara.log")
+	// 各ログタイプのファイルパスを生成
+	generalLogFile := filepath.Join(logDir, "guidara.log")
+	apiLogFile := filepath.Join(logDir, "guidara-api.log")
+	claudeLogFile := filepath.Join(logDir, "guidara-claude.log")
 
-	// ログファイルを開く（追記モード）
-	file, err := os.OpenFile(logFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	// 一般ログファイルを開く（追記モード）
+	generalFile, err := os.OpenFile(generalLogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
 		return err
 	}
 
-	// 標準出力とファイルの両方に出力するMultiWriterを作成
-	multiWriter := io.MultiWriter(os.Stdout, file)
+	// APIログファイルを開く（追記モード）
+	apiFile, err := os.OpenFile(apiLogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return err
+	}
 
-	// JSON形式のハンドラーを作成
-	handler := slog.NewJSONHandler(multiWriter, &slog.HandlerOptions{
+	// Claude ログファイルを開く（追記モード）
+	claudeFile, err := os.OpenFile(claudeLogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return err
+	}
+
+	// 共通のハンドラー設定
+	handlerOptions := &slog.HandlerOptions{
 		Level:     slog.LevelInfo,
 		AddSource: true,
 		ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
@@ -83,16 +101,28 @@ func Init(logDir string) error {
 			}
 			return a
 		},
-	})
+	}
 
-	// グローバルロガーを設定
-	Logger = slog.New(handler)
+	// 一般ログ: 標準出力とファイルの両方に出力
+	generalMultiWriter := io.MultiWriter(os.Stdout, generalFile)
+	generalHandler := slog.NewJSONHandler(generalMultiWriter, handlerOptions)
+	Logger = slog.New(generalHandler)
+
+	// APIログ: ファイルのみに出力
+	apiHandler := slog.NewJSONHandler(apiFile, handlerOptions)
+	APILogger = slog.New(apiHandler)
+
+	// Claude ログ: ファイルのみに出力
+	claudeHandler := slog.NewJSONHandler(claudeFile, handlerOptions)
+	ClaudeLogger = slog.New(claudeHandler)
 
 	// デフォルトロガーも置き換え
 	slog.SetDefault(Logger)
 
 	Logger.Info("ロガーが初期化されました",
-		slog.String("log_file", logFile),
+		slog.String("general_log_file", generalLogFile),
+		slog.String("api_log_file", apiLogFile),
+		slog.String("claude_log_file", claudeLogFile),
 		slog.String("format", "json"),
 	)
 
@@ -101,10 +131,10 @@ func Init(logDir string) error {
 
 // LogConversation logs a conversation turn with structured data
 func LogConversation(conv ConversationLog) {
-	if Logger == nil {
+	if ClaudeLogger == nil {
 		return
 	}
-	Logger.Info("会話ログ",
+	ClaudeLogger.Info("会話ログ",
 		slog.Group("conversation",
 			slog.String("session_id", conv.SessionID),
 			slog.String("job_id", conv.JobID),
@@ -132,10 +162,10 @@ func LogConversation(conv ConversationLog) {
 
 // LogJobStart logs when a job is started
 func LogJobStart(jobID, sessionID, prompt, workingDir string) {
-	if Logger == nil {
+	if ClaudeLogger == nil {
 		return
 	}
-	Logger.Info("ジョブ開始",
+	ClaudeLogger.Info("ジョブ開始",
 		slog.String("job_id", jobID),
 		slog.String("session_id", sessionID),
 		slog.String("working_dir", workingDir),
@@ -146,10 +176,10 @@ func LogJobStart(jobID, sessionID, prompt, workingDir string) {
 
 // LogJobComplete logs when a job is completed
 func LogJobComplete(jobID string, duration time.Duration, success bool, errorMsg string) {
-	if Logger == nil {
+	if ClaudeLogger == nil {
 		return
 	}
-	Logger.Info("ジョブ完了",
+	ClaudeLogger.Info("ジョブ完了",
 		slog.String("job_id", jobID),
 		slog.Duration("duration", duration),
 		slog.Bool("success", success),
@@ -159,10 +189,10 @@ func LogJobComplete(jobID string, duration time.Duration, success bool, errorMsg
 
 // LogAPIRequest logs API requests (basic version for backward compatibility)
 func LogAPIRequest(method, path, clientIP string, statusCode int, duration time.Duration) {
-	if Logger == nil {
+	if APILogger == nil {
 		return
 	}
-	Logger.Info("APIリクエスト",
+	APILogger.Info("APIリクエスト",
 		slog.String("method", method),
 		slog.String("path", path),
 		slog.String("client_ip", clientIP),
@@ -173,10 +203,10 @@ func LogAPIRequest(method, path, clientIP string, statusCode int, duration time.
 
 // LogDetailedAPIRequest logs detailed API request with body and headers
 func LogDetailedAPIRequest(req APIRequestLog) {
-	if Logger == nil {
+	if APILogger == nil {
 		return
 	}
-	Logger.Info("詳細APIリクエスト",
+	APILogger.Info("詳細APIリクエスト",
 		slog.Group("request",
 			slog.String("method", req.Method),
 			slog.String("path", req.Path),
@@ -200,10 +230,10 @@ func LogDetailedAPIRequest(req APIRequestLog) {
 
 // LogDetailedAPIResponse logs detailed API response with body and headers
 func LogDetailedAPIResponse(reqMethod, reqPath string, resp APIResponseLog) {
-	if Logger == nil {
+	if APILogger == nil {
 		return
 	}
-	Logger.Info("詳細APIレスポンス",
+	APILogger.Info("詳細APIレスポンス",
 		slog.Group("request_context",
 			slog.String("method", reqMethod),
 			slog.String("path", reqPath),
@@ -226,10 +256,10 @@ func LogDetailedAPIResponse(reqMethod, reqPath string, resp APIResponseLog) {
 
 // LogAPIComplete logs completed API request/response cycle
 func LogAPIComplete(req APIRequestLog, resp APIResponseLog) {
-	if Logger == nil {
+	if APILogger == nil {
 		return
 	}
-	Logger.Info("API処理完了",
+	APILogger.Info("API処理完了",
 		slog.Group("summary",
 			slog.String("method", req.Method),
 			slog.String("path", req.Path),
@@ -258,10 +288,10 @@ func LogError(msg string, err error, fields ...interface{}) {
 
 // LogAPIError logs API-related errors with request context
 func LogAPIError(method, path, clientIP string, err error, statusCode int, details string) {
-	if Logger == nil {
+	if APILogger == nil {
 		return
 	}
-	Logger.Error("APIエラー",
+	APILogger.Error("APIエラー",
 		slog.Group("request_context",
 			slog.String("method", method),
 			slog.String("path", path),
@@ -291,9 +321,19 @@ func truncateString(s string, maxLen int) string {
 	return s[:maxLen] + "..."
 }
 
-// GetLogFile returns the current log file path
+// GetLogFile returns the general log file path
 func GetLogFile(logDir string) string {
 	return filepath.Join(logDir, "guidara.log")
+}
+
+// GetAPILogFile returns the API log file path
+func GetAPILogFile(logDir string) string {
+	return filepath.Join(logDir, "guidara-api.log")
+}
+
+// GetClaudeLogFile returns the Claude log file path
+func GetClaudeLogFile(logDir string) string {
+	return filepath.Join(logDir, "guidara-claude.log")
 }
 
 // SetLogLevel sets the logging level
@@ -302,5 +342,76 @@ func SetLogLevel(level slog.Level) {
 	// 実装の簡単さのため、ここでは省略
 	Logger.Info("ログレベル変更",
 		slog.String("new_level", level.String()),
+	)
+}
+
+// CommandExecutionLog represents a command execution log entry
+type CommandExecutionLog struct {
+	Command     string            `json:"command"`
+	Args        []string          `json:"args"`
+	WorkingDir  string            `json:"working_dir,omitempty"`
+	Environment map[string]string `json:"environment,omitempty"`
+	SessionID   string            `json:"session_id,omitempty"`
+	JobID       string            `json:"job_id,omitempty"`
+
+	// Pre-execution info
+	StartTime time.Time `json:"start_time"`
+
+	// Post-execution info
+	EndTime    time.Time     `json:"end_time,omitempty"`
+	Duration   time.Duration `json:"duration_ms,omitempty"`
+	ExitCode   int           `json:"exit_code,omitempty"`
+	OutputSize int           `json:"output_size_bytes,omitempty"`
+	Success    bool          `json:"success"`
+	Error      string        `json:"error,omitempty"`
+}
+
+// LogCommandStart logs when a Claude Code command starts execution
+func LogCommandStart(log CommandExecutionLog) {
+	if ClaudeLogger == nil {
+		return
+	}
+	ClaudeLogger.Info("Claude Codeコマンド実行開始",
+		slog.Group("command",
+			slog.String("executable", log.Command),
+			slog.Any("arguments", log.Args),
+			slog.String("working_directory", log.WorkingDir),
+		),
+		slog.Group("context",
+			slog.String("session_id", log.SessionID),
+			slog.String("job_id", log.JobID),
+			slog.Time("start_time", log.StartTime),
+		),
+		slog.Group("environment",
+			slog.Any("variables", log.Environment),
+		),
+	)
+}
+
+// LogCommandComplete logs when a Claude Code command completes execution
+func LogCommandComplete(log CommandExecutionLog) {
+	if ClaudeLogger == nil {
+		return
+	}
+	ClaudeLogger.Info("Claude Codeコマンド実行完了",
+		slog.Group("command",
+			slog.String("executable", log.Command),
+			slog.Any("arguments", log.Args),
+		),
+		slog.Group("context",
+			slog.String("session_id", log.SessionID),
+			slog.String("job_id", log.JobID),
+		),
+		slog.Group("execution",
+			slog.Time("start_time", log.StartTime),
+			slog.Time("end_time", log.EndTime),
+			slog.Int64("duration_ms", log.Duration.Milliseconds()),
+			slog.Bool("success", log.Success),
+			slog.Int("exit_code", log.ExitCode),
+			slog.Int("output_size_bytes", log.OutputSize),
+		),
+		slog.Group("error",
+			slog.String("message", log.Error),
+		),
 	)
 }

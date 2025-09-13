@@ -5,17 +5,24 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	oapiMiddleware "github.com/oapi-codegen/gin-middleware"
 
 	"guidara/internal/claude"
 	"guidara/internal/config"
@@ -29,6 +36,9 @@ const (
 	// defaultWorkingDir is the fallback working directory
 	defaultWorkingDir = "/tmp"
 )
+
+// errorFormatPattern is used to clean up error messages
+var errorFormatPattern = regexp.MustCompile(`\s+`)
 
 // DirectoryEntry represents a directory entry
 type DirectoryEntry struct {
@@ -88,6 +98,60 @@ func NewGin(cfg *config.Config, sessionStorage *talk.Storage) *Server {
 	return NewGinWithAPI(cfg, claude.NewAPIExecutor(cfg), sessionStorage)
 }
 
+// makeValidateMiddleware creates OpenAPI validation middleware
+func makeValidateMiddleware() (gin.HandlerFunc, error) {
+	swagger, err := generated.GetSwagger()
+	if err != nil {
+		return nil, err
+	}
+	swagger.Servers = nil
+
+	return oapiMiddleware.OapiRequestValidatorWithOptions(swagger, &oapiMiddleware.Options{
+		ErrorHandler: func(ctx *gin.Context, message string, statusCode int) {
+			slog.Info(message)
+			if message == "no matching operation was found" {
+				ctx.JSON(http.StatusNotFound, generated.ApiError{
+					Error:   "not_found",
+					Message: "not found",
+				})
+			} else {
+				ctx.JSON(statusCode, generated.ApiError{
+					Error:   "validation_error",
+					Message: message,
+				})
+			}
+			// ライブラリ側でAbort()を呼んでるので、これ以降のミドルウェアやハンドラは実行されない
+		},
+		Options: openapi3filter.Options{
+			MultiError:          true,
+			AuthenticationFunc:  openapi3filter.NoopAuthenticationFunc, // 認証周りは別でやるからバリデーションでは弾かない
+			SkipSettingDefaults: true,
+		},
+		MultiErrorHandler: func(multiErr openapi3.MultiError) error {
+			if len(multiErr) == 0 {
+				return nil
+			}
+			// エラーが複数あっても最初の1つについてエラーメッセージを作る
+			err := multiErr[0]
+			slog.Error(err.Error())
+
+			switch e := err.(type) {
+			case *openapi3filter.SecurityRequirementsError:
+				return errors.New("security requirements error")
+			case *openapi3filter.RequestError:
+				switch {
+				case errors.Is(e, openapi3filter.ErrInvalidRequired), errors.Is(err, openapi3filter.ErrInvalidEmptyValue): // 必要なパラメータが存在しないか空
+					return e
+				default:
+					message := strings.TrimSpace(errorFormatPattern.ReplaceAllString(e.Error(), ""))
+					return errors.New(message)
+				}
+			}
+			return err
+		},
+	}), nil
+}
+
 // NewGinWithAPI creates a new Gin server with a custom API executor (for testing)
 func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface, sessionStorage *talk.Storage) *Server {
 	gin.SetMode(gin.ReleaseMode)
@@ -107,6 +171,27 @@ func NewGinWithAPI(cfg *config.Config, claudeAPI claude.APIExecutorInterface, se
 
 	// Create server implementation with the provided API
 	serverImpl := NewServerImplWithAPI(cfg, claudeAPI, sessionStorage)
+
+	// Create validation middleware
+	validateMiddleware, err := makeValidateMiddleware()
+	if err != nil {
+		// Log error but continue without validation
+		slog.Error("Failed to create validation middleware", "error", err)
+	}
+
+	// Apply validation middleware to API routes only (temporarily disabled)
+	// TODO: Re-enable after fixing OpenAPI spec alignment
+	_ = validateMiddleware // Suppress unused variable warning
+	/* if validateMiddleware != nil {
+		router.Use(func(c *gin.Context) {
+			// Apply validation middleware only to /api routes
+			if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+				validateMiddleware(c)
+			} else {
+				c.Next()
+			}
+		})
+	} */
 
 	// Register generated handlers
 	generated.RegisterHandlers(router, serverImpl)
@@ -160,6 +245,18 @@ func (s *Impl) ClaudeQueryAsync(c *gin.Context) {
 	// Start async job
 	jobID, err := s.jobManager.StartJob(claudeReq)
 	if err != nil {
+		// セッション競合エラーの場合は409 Conflictを返す
+		if strings.Contains(err.Error(), "already in use") {
+			c.JSON(409, generated.ApiError{
+				Error:   "session_busy",
+				Message: "Claude Code session is already in use. Please wait for the current request to complete.",
+				Details: &map[string]interface{}{
+					"reason": err.Error(),
+				},
+			})
+			return
+		}
+
 		c.JSON(500, generated.ApiError{
 			Error:   "internal_server_error",
 			Message: err.Error(),
@@ -170,12 +267,13 @@ func (s *Impl) ClaudeQueryAsync(c *gin.Context) {
 	// Return job info
 	response := generated.AsyncJobResponse{
 		JobId:     jobID,
-		Status:    generated.AsyncJobResponseStatusPending,
+		Status:    generated.JobStatusPending,
 		CreatedAt: time.Now(),
 	}
 
 	if claudeReq.GuidaraSessionID != "" {
-		response.TalkId = &claudeReq.GuidaraSessionID
+		talkID := claudeReq.GuidaraSessionID
+		response.TalkId = &talkID
 	}
 
 	c.JSON(202, response)
@@ -193,16 +291,16 @@ func (s *Impl) ClaudeJobStatus(c *gin.Context, jobID string) {
 	}
 
 	// Convert job status
-	var status generated.JobStatusResponseStatus
+	var status generated.JobStatus
 	switch job.Status {
 	case jobs.StatusPending:
-		status = generated.JobStatusResponseStatusPending
+		status = generated.JobStatusPending
 	case jobs.StatusRunning:
-		status = generated.JobStatusResponseStatusRunning
+		status = generated.JobStatusRunning
 	case jobs.StatusCompleted:
-		status = generated.JobStatusResponseStatusCompleted
+		status = generated.JobStatusCompleted
 	case jobs.StatusFailed:
-		status = generated.JobStatusResponseStatusFailed
+		status = generated.JobStatusFailed
 	}
 
 	response := generated.JobStatusResponse{
@@ -268,6 +366,11 @@ func (s *Impl) validateAndConvertRequest(req generated.ClaudeQueryRequest) (clau
 		return claude.QueryRequest{}, fmt.Errorf("prompt is required")
 	}
 
+	// talkId (session ID) は必須
+	if req.TalkId == "" {
+		return claude.QueryRequest{}, fmt.Errorf("talkId is required")
+	}
+
 	// Convert to internal request
 	claudeReq := claude.QueryRequest{
 		Prompt: req.Prompt,
@@ -276,42 +379,49 @@ func (s *Impl) validateAndConvertRequest(req generated.ClaudeQueryRequest) (clau
 	if req.WorkingDir != nil {
 		claudeReq.WorkingDir = *req.WorkingDir
 	}
-	if req.TalkId != nil {
-		// The talkID from frontend is Guidara session ID
-		// We need to get the corresponding Claude Code session ID from storage
-		guidaraSessionID := *req.TalkId
-		fmt.Printf("[DEBUG] validateAndConvertRequest - GuidaraSessionID: %s\n", guidaraSessionID)
+	// The talkID from frontend is Guidara session ID
+	// We need to get the corresponding Claude Code session ID from storage
+	guidaraSessionID := req.TalkId
+	fmt.Printf("[DEBUG] validateAndConvertRequest - GuidaraSessionID: %s\n", guidaraSessionID)
 
-		if guidaraSessionID != "" && s.sessionStorage != nil {
-			if session, err := s.sessionStorage.LoadSession(guidaraSessionID); err == nil {
-				// Use Claude Code session ID if available
-				if session.ClaudeCodeSessionID != nil && *session.ClaudeCodeSessionID != "" {
-					claudeReq.SessionID = *session.ClaudeCodeSessionID
-					fmt.Printf("[DEBUG] Found Claude session ID: %s for Guidara session %s\n",
-						*session.ClaudeCodeSessionID, guidaraSessionID)
-				} else {
-					fmt.Printf("[DEBUG] No Claude session ID found for Guidara session %s\n", guidaraSessionID)
-				}
+	// GuidaraセッションからClaude CodeセッションIDを取得し、初回実行か判定
+	if guidaraSessionID != "" && s.sessionStorage != nil {
+		if session, err := s.sessionStorage.LoadSession(guidaraSessionID); err == nil {
+			// Claude CodeセッションIDを取得（talk作成時に事前生成済み）
+			if session.ClaudeCodeSessionID != nil && *session.ClaudeCodeSessionID != "" {
+				claudeReq.SessionID = *session.ClaudeCodeSessionID
+				fmt.Printf("[DEBUG] Found Claude session ID: %s for Guidara session %s\n",
+					*session.ClaudeCodeSessionID, guidaraSessionID)
+
+				// 初回実行か判定: 会話履歴が空の場合は初回
+				// 初回: --session-id でセッション作成
+				// 2回目以降: --resume で会話継続
+				claudeReq.IsFirstTurn = len(session.ConversationHistory) == 0
+				fmt.Printf("[DEBUG] IsFirstTurn: %t (conversation history length: %d)\n",
+					claudeReq.IsFirstTurn, len(session.ConversationHistory))
 			} else {
-				fmt.Printf("[DEBUG] Failed to load session %s: %v\n", guidaraSessionID, err)
+				fmt.Printf("[DEBUG] No Claude session ID found for Guidara session %s\n", guidaraSessionID)
 			}
+		} else {
+			fmt.Printf("[DEBUG] Failed to load session %s: %v\n", guidaraSessionID, err)
 		}
-		// Store the original Guidara session ID for later use
-		claudeReq.GuidaraSessionID = guidaraSessionID
 	}
+
+	// Store the Guidara session ID for later use if provided
+	claudeReq.GuidaraSessionID = req.TalkId
 	if req.OutputFormat != nil {
 		claudeReq.OutputFormat = string(*req.OutputFormat)
 	}
 	if req.Model != nil {
-		claudeReq.Model = *req.Model
+		claudeReq.Model = string(*req.Model)
 	}
 	if req.Continue != nil {
 		claudeReq.Continue = *req.Continue
 	}
 
 	// Validate Guidara session ID format if provided (原本のリクエスト)
-	if req.TalkId != nil && *req.TalkId != "" {
-		if !s.claudeAPI.ValidateSessionID(*req.TalkId) {
+	if req.TalkId != "" {
+		if !s.claudeAPI.ValidateSessionID(req.TalkId) {
 			return claude.QueryRequest{}, fmt.Errorf("invalid session ID format")
 		}
 	}
@@ -352,11 +462,11 @@ func (s *Impl) setDefaults(req *claude.QueryRequest) {
 func (s *Impl) convertResponse(response *claude.QueryResponse) generated.ClaudeQueryResponse {
 	genResponse := generated.ClaudeQueryResponse{
 		Result:     response.Result,
-		SessionId:  response.SessionID,
+		TalkId:     &response.SessionID,
 		DurationMs: response.DurationMs,
 		NumTurns:   response.NumTurns,
-		Type:       response.Type,
-		Subtype:    response.Subtype,
+		Type:       generated.ResponseType(response.Type),
+		Subtype:    generated.ResponseSubtype(response.Subtype),
 		IsError:    response.IsError,
 		Uuid:       response.UUID,
 	}
@@ -380,7 +490,7 @@ func (s *Impl) convertResponse(response *claude.QueryResponse) generated.ClaudeQ
 
 // convertUsage converts usage information
 func (s *Impl) convertUsage(response *claude.QueryResponse, genResponse *generated.ClaudeQueryResponse) {
-	genResponse.Usage = generated.ClaudeQueryResponse_Usage{}
+	genResponse.Usage = generated.TokenUsage{}
 
 	if inputTokens, ok := response.Usage["input_tokens"].(float64); ok && inputTokens > 0 {
 		inputInt := int(inputTokens)
@@ -403,9 +513,9 @@ func (s *Impl) convertUsage(response *claude.QueryResponse, genResponse *generat
 // convertPermissionDenials converts permission denials
 func (s *Impl) convertPermissionDenials(response *claude.QueryResponse, genResponse *generated.ClaudeQueryResponse) {
 	if len(response.PermissionDenials) > 0 {
-		denials := make([]generated.ClaudeQueryResponse_PermissionDenials_Item, len(response.PermissionDenials))
+		denials := make(generated.PermissionDenials, len(response.PermissionDenials))
 		for i, denial := range response.PermissionDenials {
-			denials[i] = generated.ClaudeQueryResponse_PermissionDenials_Item{}
+			denials[i] = generated.PermissionDenial{}
 			if tool, ok := denial["tool"].(string); ok && tool != "" {
 				denials[i].Tool = &tool
 			}
@@ -457,18 +567,33 @@ func (s *Impl) CreateTalk(c *gin.Context) {
 		}
 	}
 
-	// Generate a new UUID v4 session ID
-	sessionID := generateUUID()
+	// Generate a new talk ID in format "ta" + 16-character hash
+	talkID := generateTalkID()
 	now := time.Now()
 
-	// Create session data for storage
+	// Claude CodeセッションIDを事前生成する戦略
+	//
+	// 従来の方法:
+	// - 初回クエリ時にClaude CodeがセッションIDを生成
+	// - その後のクエリで同じセッションIDを使用
+	// - 問題: --session-idで再実行すると"already in use"エラー
+	//
+	// Guidaraの改善策:
+	// - talk作成時にサーバ側でUUIDを事前生成
+	// - 初回: --session-id でセッション作成
+	// - 2回目以降: --resume で会話継続
+	// - メリット: セッションロックエラーの回避、一貫したセッション管理
+	claudeSessionID := uuid.New().String()
+
+	// Create session data for storage (Claude CodeセッションIDは作成時に生成)
 	newSession := &talk.Session{
-		ID:                  sessionID,
+		ID:                  talkID,
 		WorkingDir:          workingDir,
 		ConversationHistory: []talk.ConversationTurn{},
 		CreatedAt:           now,
 		LastActivity:        now,
 		TotalTurns:          0,
+		ClaudeCodeSessionID: &claudeSessionID, // UUID v4形式のIDを事前生成して保存
 	}
 
 	// Set title from project name if provided
@@ -491,13 +616,19 @@ func (s *Impl) CreateTalk(c *gin.Context) {
 	// Create session response
 	allowDangerous := false // デフォルトは危険な操作を許可しない
 	response := generated.TalkResponse{
-		Id:             sessionID,
+		Id:             talkID,
 		WorkingDir:     workingDir,
 		CreatedAt:      now,
 		LastActivity:   &now,
 		TotalTurns:     0,
 		AllowDangerous: &allowDangerous,
 	}
+
+	// Claude CodeセッションIDもレスポンスに含める。現在はresponseモデルにはないのでコメントアウト
+	// if claudeResponse.SessionID != "" {
+	//     claudeCodeSessionId := generated.ClaudeCodeSessionId(claudeResponse.SessionID)
+	//     response.ClaudeCodeSessionId = &claudeCodeSessionId
+	// }
 
 	if request.ProjectName != nil {
 		response.ProjectName = request.ProjectName
@@ -745,7 +876,7 @@ func (s *Impl) GetTalk(c *gin.Context, talkID string) {
 			Response:   turn.Response,
 			Timestamp:  turn.Timestamp,
 			DurationMs: turn.DurationMs,
-			Usage:      turn.Usage,
+			Usage:      s.convertTurnUsage(turn.Usage),
 			Error:      turn.Error,
 		}
 	}
@@ -753,6 +884,7 @@ func (s *Impl) GetTalk(c *gin.Context, talkID string) {
 	// Create response
 	response := generated.TalkDetailResponse{
 		Id:                  sessionData.ID,
+		ClaudeCodeSessionId: sessionData.ClaudeCodeSessionID,
 		Title:               sessionData.Title,
 		WorkingDir:          sessionData.WorkingDir,
 		CreatedAt:           sessionData.CreatedAt,
@@ -919,21 +1051,17 @@ func expandHomePath(path string) (string, error) {
 	return path, nil
 }
 
-// generateUUID creates a UUID v4 string
-func generateUUID() string {
-	b := make([]byte, 16)
+// generateTalkID creates a talk ID in format "ta" + 16-character hash
+func generateTalkID() string {
+	b := make([]byte, 8) // 8 bytes = 16 hex characters
 	_, err := rand.Read(b)
 	if err != nil {
-		// Fallback to timestamp-based ID if crypto/rand fails
-		return fmt.Sprintf("session-%d", time.Now().UnixNano())
+		// Fallback to timestamp-based hash if crypto/rand fails
+		hash := fmt.Sprintf("%016x", time.Now().UnixNano())
+		return "ta" + hash[:16]
 	}
 
-	// Set version (4) and variant bits
-	b[6] = (b[6] & 0x0f) | 0x40 // Version 4
-	b[8] = (b[8] & 0x3f) | 0x80 // Variant 10
-
-	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
-		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+	return fmt.Sprintf("ta%016x", b)
 }
 
 // responseWriter wraps gin.ResponseWriter to capture response body
@@ -1078,4 +1206,28 @@ func CORSMiddleware() gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+// convertTurnUsage converts turn usage information from map to TokenUsage
+func (s *Impl) convertTurnUsage(usage map[string]interface{}) generated.TokenUsage {
+	tokenUsage := generated.TokenUsage{}
+
+	if inputTokens, ok := usage["input_tokens"].(float64); ok && inputTokens > 0 {
+		inputInt := int(inputTokens)
+		tokenUsage.InputTokens = &inputInt
+	}
+	if outputTokens, ok := usage["output_tokens"].(float64); ok && outputTokens > 0 {
+		outputInt := int(outputTokens)
+		tokenUsage.OutputTokens = &outputInt
+	}
+	if cacheRead, ok := usage["cache_read"].(float64); ok && cacheRead > 0 {
+		cacheReadInt := int(cacheRead)
+		tokenUsage.CacheRead = &cacheReadInt
+	}
+	if cacheWrite, ok := usage["cache_write"].(float64); ok && cacheWrite > 0 {
+		cacheWriteInt := int(cacheWrite)
+		tokenUsage.CacheWrite = &cacheWriteInt
+	}
+
+	return tokenUsage
 }

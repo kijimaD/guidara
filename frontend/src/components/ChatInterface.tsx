@@ -9,7 +9,7 @@ import React, {
 import { Box, VStack, Flex, Button } from "@chakra-ui/react";
 import { useApi } from "../contexts/ApiContext";
 import { useTalk } from "../contexts/TalkContext";
-import { ClaudeQueryRequestOutputFormatEnum } from "../generated";
+import { OutputFormat } from "../generated";
 import type { ConversationTurn } from "../types/api";
 import MessageBubble from "./MessageBubble";
 import FastInputBox from "./FastInputBox";
@@ -36,7 +36,7 @@ const ConversationTurnDisplay = memo<{
           timestamp={turn.timestamp}
           isError={!!turn.error}
           metadata={{
-            duration_ms: turn.duration_ms,
+            duration_ms: turn.durationMs,
             usage: turn.usage,
           }}
         />
@@ -158,12 +158,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             prompt: existingTurn?.prompt || "", // This should not be empty due to addConversationTurn fix
             response: result.result,
             timestamp: existingTurn?.timestamp || new Date(), // Preserve original timestamp
-            duration_ms: result.duration_ms,
+            durationMs: result.durationMs,
             usage: {
               input_tokens: result.usage?.input_tokens,
               output_tokens: result.usage?.output_tokens,
             },
-            error: result.is_error ? result.error : undefined,
+            error: result.isError ? result.error : undefined,
           };
 
           addConversationTurn(talkId, completedTurn);
@@ -197,7 +197,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             prompt: existingTurn?.prompt || "", // This should not be empty due to addConversationTurn fix
             response: "",
             timestamp: existingTurn?.timestamp || new Date(), // Preserve original timestamp
-            duration_ms: 0,
+            durationMs: 0,
             usage: {},
             error: status.error || "Job failed",
           };
@@ -283,7 +283,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         prompt: message,
         response: "", // Empty response initially
         timestamp: new Date(),
-        duration_ms: 0,
+        durationMs: 0,
         usage: {},
       };
 
@@ -294,12 +294,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         const requestParams: any = {
           prompt: message,
           workingDir: activeTalk.workingDir,
-          outputFormat: ClaudeQueryRequestOutputFormatEnum.Json,
+          outputFormat: OutputFormat.Json,
           dangerous: activeTalk.allowDangerous,
         };
 
         // Always add talkId for existing talks
         requestParams.talkId = talkId;
+        
+        // Add Claude Code session ID for session continuity
+        if (activeTalk.claudeCodeSessionId) {
+          requestParams.sessionId = activeTalk.claudeCodeSessionId;
+        }
 
         // Start async job
         const jobResponse = await claudeQueryAsync(requestParams);
@@ -327,7 +332,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           prompt: message,
           response: "",
           timestamp: new Date(),
-          duration_ms: 0,
+          durationMs: 0,
           usage: {},
           error: error.message || "Failed to start async job",
         };

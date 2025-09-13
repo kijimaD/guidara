@@ -13,7 +13,7 @@ info:
 servers:
   - url: http://localhost:8010
     description: Development server
-  - url: http://localhost:3000  
+  - url: http://localhost:3000
     description: Alternative development port
 
 paths:
@@ -96,10 +96,9 @@ paths:
           name: talkId
           required: true
           schema:
-            type: string
-            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            $ref: '#/components/schemas/TalkId'
           description: Talk ID
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          example: "tab2d1ede492d8e753"
       responses:
         '200':
           description: Talk retrieved successfully
@@ -130,10 +129,9 @@ paths:
           name: talkId
           required: true
           schema:
-            type: string
-            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            $ref: '#/components/schemas/TalkId'
           description: Talk ID
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          example: "tab2d1ede492d8e753"
       responses:
         '204':
           description: Talk deleted successfully
@@ -195,7 +193,7 @@ paths:
           name: jobId
           required: true
           schema:
-            type: string
+            $ref: '#/components/schemas/JobId'
           description: Job ID returned from async query
       responses:
         '200':
@@ -229,7 +227,7 @@ paths:
           name: jobId
           required: true
           schema:
-            type: string
+            $ref: '#/components/schemas/JobId'
           description: Job ID returned from async query
       responses:
         '200':
@@ -269,10 +267,9 @@ paths:
           name: talkId
           required: true
           schema:
-            type: string
-            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            $ref: '#/components/schemas/TalkId'
           description: Talk ID
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          example: "tab2d1ede492d8e753"
       requestBody:
         required: true
         content:
@@ -317,10 +314,9 @@ paths:
           name: talkId
           required: true
           schema:
-            type: string
-            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            $ref: '#/components/schemas/TalkId'
           description: Talk ID
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          example: "tab2d1ede492d8e753"
       requestBody:
         required: true
         content:
@@ -359,116 +355,60 @@ components:
       type: object
       required:
         - prompt
+        - talkId
       properties:
         prompt:
-          type: string
-          description: The query or task to send to Claude Code
-          example: "Create a simple hello.go file"
+          $ref: '#/components/schemas/Prompt'
         workingDir:
-          type: string
-          description: Working directory path (must be absolute)
-          example: "/path/to/working/directory"
+          $ref: '#/components/schemas/WorkingDirectory'
         talkId:
-          type: string
-          description: Optional talk ID for stateful conversation
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/TalkId'
+        sessionId:
+          $ref: '#/components/schemas/SessionId'
         continue:
-          type: boolean
-          description: Continue from previous conversation without specific session ID
-          default: false
+          $ref: '#/components/schemas/ContinueFlag'
         model:
-          type: string
-          description: Optional Claude model to use
-          example: "claude-sonnet-4"
+          $ref: '#/components/schemas/ModelName'
         outputFormat:
-          type: string
-          enum: ["json", "text", "stream-json"]
-          description: Output format preference
-          default: "json"
+          $ref: '#/components/schemas/OutputFormat'
 
     ClaudeQueryResponse:
       type: object
       required:
         - type
         - subtype
-        - is_error
-        - duration_ms
-        - num_turns
+        - isError
+        - durationMs
+        - numTurns
         - result
-        - session_id
+        - sessionId
         - usage
         - uuid
       properties:
         type:
-          type: string
-          description: Response type
-          example: "result"
+          $ref: '#/components/schemas/ResponseType'
         subtype:
-          type: string
-          description: Response subtype
-          example: "text_response"
-        is_error:
-          type: boolean
-          description: Whether this response indicates an error
-        duration_ms:
-          type: integer
-          description: Total execution time in milliseconds
-          example: 1500
-        duration_api_ms:
-          type: integer
-          description: API processing time in milliseconds
-          example: 1200
-        num_turns:
-          type: integer
-          description: Number of conversation turns
-          example: 1
+          $ref: '#/components/schemas/ResponseSubtype'
+        isError:
+          $ref: '#/components/schemas/IsError'
+        durationMs:
+          $ref: '#/components/schemas/DurationMs'
+        durationApiMs:
+          $ref: '#/components/schemas/DurationMs'
+        numTurns:
+          $ref: '#/components/schemas/NumTurns'
         result:
-          type: string
-          description: Claude Code response text
-          example: "I'll create a simple hello.go file for you."
-        session_id:
-          type: string
-          description: Talk ID for conversation continuation
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/ResultText'
+        talkId:
+          $ref: '#/components/schemas/TalkId'
         usage:
-          type: object
-          description: Token usage information
-          properties:
-            input_tokens:
-              type: integer
-              example: 10
-            output_tokens:
-              type: integer
-              example: 25
-            cache_read:
-              type: integer
-              example: 5
-            cache_write:
-              type: integer
-              example: 2
-          additionalProperties: true
-        permission_denials:
-          type: array
-          description: List of permission denials during execution
-          items:
-            type: object
-            properties:
-              tool:
-                type: string
-                example: "Bash"
-              reason:
-                type: string
-                example: "Dangerous command blocked"
-            additionalProperties: true
+          $ref: '#/components/schemas/TokenUsage'
+        permissionDenials:
+          $ref: '#/components/schemas/PermissionDenials'
         uuid:
-          type: string
-          description: Unique response identifier
-          example: "response-uuid-456"
+          $ref: '#/components/schemas/UUID'
         error:
-          type: string
-          description: Error message if is_error is true
-          example: "Command failed: permission denied"
+          $ref: '#/components/schemas/ErrorMessage'
 
     HealthResponse:
       type: object
@@ -477,13 +417,9 @@ components:
         - service
       properties:
         status:
-          type: string
-          enum: ["ok"]
-          description: Health status
+          $ref: '#/components/schemas/HealthStatus'
         service:
-          type: string
-          description: Service name
-          example: "guidara"
+          $ref: '#/components/schemas/ServiceName'
 
     ApiError:
       type: object
@@ -492,13 +428,9 @@ components:
         - message
       properties:
         error:
-          type: string
-          description: Error code
-          example: "bad_request"
+          $ref: '#/components/schemas/ApiErrorCode'
         message:
-          type: string
-          description: Human-readable error message
-          example: "Invalid request format"
+          $ref: '#/components/schemas/ApiErrorMessage'
         details:
           type: object
           description: Additional error details
@@ -508,14 +440,9 @@ components:
       type: object
       properties:
         projectName:
-          type: string
-          description: Optional project name for the talk
-          example: "MyProject"
+          $ref: '#/components/schemas/ProjectName'
         workingDir:
-          type: string
-          description: Working directory path (must be absolute)
-          default: "/tmp"
-          example: "/home/user/project"
+          $ref: '#/components/schemas/WorkingDirectory'
 
     TalkResponse:
       type: object
@@ -526,37 +453,19 @@ components:
         - totalTurns
       properties:
         id:
-          type: string
-          description: Unique talk identifier (UUID v4)
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/TalkId'
         projectName:
-          type: string
-          description: Project name
-          example: "MyProject"
+          $ref: '#/components/schemas/ProjectName'
         workingDir:
-          type: string
-          description: Working directory path
-          example: "/home/user/project"
+          $ref: '#/components/schemas/WorkingDirectory'
         createdAt:
-          type: string
-          format: date-time
-          description: Talk creation timestamp
-          example: "2023-12-01T10:00:00Z"
+          $ref: '#/components/schemas/Timestamp'
         lastActivity:
-          type: string
-          format: date-time
-          description: Last activity timestamp
-          example: "2023-12-01T10:00:00Z"
+          $ref: '#/components/schemas/Timestamp'
         totalTurns:
-          type: integer
-          description: Total number of conversation turns
-          example: 0
+          $ref: '#/components/schemas/TotalTurns'
         allowDangerous:
-          type: boolean
-          description: Allow dangerous operations flag
-          default: false
-          example: false
+          $ref: '#/components/schemas/AllowDangerous'
 
     TalkListResponse:
       type: object
@@ -580,40 +489,21 @@ components:
         - fileSize
       properties:
         id:
-          type: string
-          description: Unique talk identifier (UUID v4)
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/TalkId'
         claudeCodeSessionId:
-          type: string
-          description: Associated Claude Code session identifier
-          example: "claude-session-123"
+          $ref: '#/components/schemas/ClaudeCodeSessionId'
         title:
-          type: string
-          description: Talk title/project name
-          example: "MyProject"
+          $ref: '#/components/schemas/TalkTitle'
         workingDir:
-          type: string
-          description: Working directory path
-          example: "/home/user/project"
+          $ref: '#/components/schemas/WorkingDirectory'
         createdAt:
-          type: string
-          format: date-time
-          description: Talk creation timestamp
-          example: "2023-12-01T10:00:00Z"
+          $ref: '#/components/schemas/Timestamp'
         lastActivity:
-          type: string
-          format: date-time
-          description: Last activity timestamp
-          example: "2023-12-01T10:05:00Z"
+          $ref: '#/components/schemas/Timestamp'
         totalTurns:
-          type: integer
-          description: Total number of conversation turns
-          example: 5
+          $ref: '#/components/schemas/TotalTurns'
         fileSize:
-          type: integer
-          description: Talk file size in bytes
-          example: 1024
+          $ref: '#/components/schemas/FileSize'
 
     TalkDetailResponse:
       type: object
@@ -626,36 +516,21 @@ components:
         - conversationHistory
       properties:
         id:
-          type: string
-          description: Unique talk identifier (UUID v4)
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/TalkId'
+        claudeCodeSessionId:
+          $ref: '#/components/schemas/ClaudeCodeSessionId'
         title:
-          type: string
-          description: Talk title/project name
-          example: "MyProject"
+          $ref: '#/components/schemas/TalkTitle'
         workingDir:
-          type: string
-          description: Working directory path
-          example: "/home/user/project"
+          $ref: '#/components/schemas/WorkingDirectory'
         createdAt:
-          type: string
-          format: date-time
-          description: Talk creation timestamp
-          example: "2023-12-01T10:00:00Z"
+          $ref: '#/components/schemas/Timestamp'
         lastActivity:
-          type: string
-          format: date-time
-          description: Last activity timestamp
-          example: "2023-12-01T10:05:00Z"
+          $ref: '#/components/schemas/Timestamp'
         totalTurns:
-          type: integer
-          description: Total number of conversation turns
-          example: 5
+          $ref: '#/components/schemas/TotalTurns'
         allowDangerous:
-          type: boolean
-          description: Allow dangerous operations flag
-          default: false
+          $ref: '#/components/schemas/AllowDangerous'
         conversationHistory:
           type: array
           description: Complete conversation history
@@ -669,38 +544,23 @@ components:
         - prompt
         - response
         - timestamp
-        - duration_ms
+        - durationMs
         - usage
       properties:
         id:
-          type: string
-          description: Unique turn identifier
-          example: "turn-1"
+          $ref: '#/components/schemas/TurnId'
         prompt:
-          type: string
-          description: User prompt
-          example: "Create a hello.go file"
+          $ref: '#/components/schemas/Prompt'
         response:
-          type: string
-          description: Assistant response
-          example: "I'll create a hello.go file for you."
+          $ref: '#/components/schemas/AssistantResponse'
         timestamp:
-          type: string
-          format: date-time
-          description: Turn timestamp
-          example: "2023-12-01T10:00:00Z"
-        duration_ms:
-          type: integer
-          description: Turn duration in milliseconds
-          example: 1500
+          $ref: '#/components/schemas/Timestamp'
+        durationMs:
+          $ref: '#/components/schemas/DurationMs'
         usage:
-          type: object
-          description: Token usage information
-          additionalProperties: true
+          $ref: '#/components/schemas/TokenUsage'
         error:
-          type: string
-          description: Error message if turn failed
-          example: "Command failed"
+          $ref: '#/components/schemas/ErrorMessage'
 
     UpdateTalkTitleRequest:
       type: object
@@ -708,10 +568,7 @@ components:
         - title
       properties:
         title:
-          type: string
-          description: New title for the talk
-          minLength: 1
-          maxLength: 255
+          $ref: '#/components/schemas/TalkTitle'
           example: "My Project Session"
 
     UpdateTalkAllowDangerousRequest:
@@ -720,9 +577,7 @@ components:
         - allowDangerous
       properties:
         allowDangerous:
-          type: boolean
-          description: Allow dangerous operations flag
-          example: true
+          $ref: '#/components/schemas/AllowDangerous'
 
     AsyncJobResponse:
       type: object
@@ -732,23 +587,14 @@ components:
         - createdAt
       properties:
         jobId:
-          type: string
-          description: Unique job identifier
-          example: "job-550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/JobIdField'
         status:
-          type: string
-          enum: ["pending", "running", "completed", "failed"]
-          description: Current job status
+          $ref: '#/components/schemas/JobStatus'
           example: "pending"
         createdAt:
-          type: string
-          format: date-time
-          description: Job creation timestamp
-          example: "2023-12-01T10:00:00Z"
+          $ref: '#/components/schemas/Timestamp'
         talkId:
-          type: string
-          description: Talk ID if applicable
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/TalkId'
 
     JobStatusResponse:
       type: object
@@ -758,51 +604,274 @@ components:
         - createdAt
       properties:
         jobId:
-          type: string
-          description: Unique job identifier
-          example: "job-550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/JobIdField'
         status:
-          type: string
-          enum: ["pending", "running", "completed", "failed"]
-          description: Current job status
+          $ref: '#/components/schemas/JobStatus'
           example: "running"
         createdAt:
-          type: string
-          format: date-time
-          description: Job creation timestamp
-          example: "2023-12-01T10:00:00Z"
+          $ref: '#/components/schemas/Timestamp'
         startedAt:
-          type: string
-          format: date-time
-          description: Job start timestamp
-          example: "2023-12-01T10:00:01Z"
+          $ref: '#/components/schemas/Timestamp'
         completedAt:
-          type: string
-          format: date-time
-          description: Job completion timestamp (if completed)
-          example: "2023-12-01T10:01:30Z"
+          $ref: '#/components/schemas/Timestamp'
         talkId:
-          type: string
-          description: Talk ID if applicable
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          $ref: '#/components/schemas/TalkId'
         progress:
           type: object
           description: Progress information
           properties:
             message:
-              type: string
-              description: Current progress message
-              example: "Executing Claude Code query..."
+              $ref: '#/components/schemas/ProgressMessage'
             percentage:
-              type: integer
-              minimum: 0
-              maximum: 100
-              description: Completion percentage (if available)
-              example: 45
+              $ref: '#/components/schemas/ProgressPercentage'
         error:
-          type: string
-          description: Error message if status is failed
-          example: "Command failed: permission denied"
+          $ref: '#/components/schemas/ErrorMessage'
+
+    # ======================================================================
+    # 共通フィールド定義 - 複数スキーマで再利用されるフィールドの型を統一
+    # ======================================================================
+
+    # 基本的な識別子フィールド
+    TalkId:
+      type: string
+      pattern: '^ta[0-9a-f]{16}$'
+      description: "Talk ID - Guidara conversation identifier (ta + 16 hex chars)"
+      example: "tab2d1ede492d8e753"
+
+    SessionId:
+      type: string
+      description: "Claude Code session ID for conversation continuity"
+      example: "claude-session-123"
+
+    JobId:
+      type: string
+      description: "Job identifier for async operations"
+      example: "job-123456789"
+
+    # 入力関連フィールド
+    Prompt:
+      type: string
+      description: "User input prompt or query text"
+      example: "Create a simple hello.go file"
+      minLength: 1
+      maxLength: 100000
+
+    WorkingDirectory:
+      type: string
+      description: "Working directory path (must be absolute)"
+      example: "/path/to/working/directory"
+      pattern: '^/.*'
+
+    ModelName:
+      type: string
+      description: "Claude model name to use"
+      example: "claude-sonnet-4"
+      enum: ["claude-sonnet-4", "claude-haiku", "claude-opus"]
+
+    OutputFormat:
+      type: string
+      description: "Response format preference"
+      enum: ["json", "text", "stream-json"]
+      default: "json"
+
+    # レスポンス関連フィールド
+    ResponseType:
+      type: string
+      description: "Response type classification"
+      example: "result"
+      enum: ["result", "error", "pending"]
+
+    ResponseSubtype:
+      type: string
+      description: "Detailed response subtype"
+      example: "text_response"
+      enum: ["text_response", "execution_error", "system_error", "validation_error", "session_in_use"]
+
+    IsError:
+      type: boolean
+      description: "Indicates if the response represents an error state"
+
+    DurationMs:
+      type: integer
+      description: "Duration in milliseconds"
+      minimum: 0
+      maximum: 600000
+      example: 1500
+
+    NumTurns:
+      type: integer
+      description: "Number of conversation turns"
+      minimum: 0
+      example: 1
+
+    ResultText:
+      type: string
+      description: "Main response text content"
+      example: "I'll create a simple hello.go file for you."
+
+    UUID:
+      type: string
+      description: "Unique response identifier"
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^[a-zA-Z0-9\-_]+$'
+      example: "response-uuid-456"
+
+    ErrorMessage:
+      type: string
+      description: "Error message text"
+      example: "Command failed: permission denied"
+
+    # 複合オブジェクトフィールド
+    TokenUsage:
+      type: object
+      description: "Token usage statistics"
+      properties:
+        inputTokens:
+          type: integer
+          minimum: 0
+          example: 10
+        outputTokens:
+          type: integer
+          minimum: 0
+          example: 25
+        cacheRead:
+          type: integer
+          minimum: 0
+          example: 5
+        cacheWrite:
+          type: integer
+          minimum: 0
+          example: 2
+      additionalProperties: true
+
+    PermissionDenial:
+      type: object
+      description: "Permission denial information"
+      properties:
+        tool:
+          $ref: '#/components/schemas/ToolName'
+        reason:
+          $ref: '#/components/schemas/DenialReason'
+      additionalProperties: true
+
+    PermissionDenials:
+      type: array
+      description: "List of permission denials during execution"
+      items:
+        $ref: '#/components/schemas/PermissionDenial'
+
+    AllowDangerous:
+      type: boolean
+      description: "Allow dangerous operations flag"
+      default: false
+
+    # APIレスポンス関連フィールド
+    HealthStatus:
+      type: string
+      enum: ["ok"]
+      description: "Health check status"
+
+    ServiceName:
+      type: string
+      description: "Service name identifier"
+      example: "guidara"
+
+    ApiErrorCode:
+      type: string
+      description: "API error code"
+      example: "badRequest"
+
+    ApiErrorMessage:
+      type: string
+      description: "Human-readable error message"
+      example: "Invalid request format"
+
+    # Talk・プロジェクト関連フィールド
+    ProjectName:
+      type: string
+      description: "Project name"
+      example: "MyProject"
+
+    TalkTitle:
+      type: string
+      description: "Talk title/project name"
+      minLength: 1
+      maxLength: 255
+      example: "MyProject"
+
+    Timestamp:
+      type: string
+      format: date-time
+      description: "ISO 8601 timestamp"
+      example: "2023-12-01T10:00:00Z"
+
+    ClaudeCodeSessionId:
+      type: string
+      description: "Associated Claude Code session identifier"
+      example: "claude-session-123"
+
+    # Conversation関連フィールド
+    TurnId:
+      type: string
+      description: "Unique turn identifier"
+      example: "turn-1"
+
+    AssistantResponse:
+      type: string
+      description: "Assistant response text"
+      example: "I'll create a hello.go file for you."
+
+    # Job関連フィールド
+    JobIdField:
+      type: string
+      description: "Unique job identifier"
+      example: "job-550e8400-e29b-41d4-a716-446655440000"
+
+    JobStatus:
+      type: string
+      enum: ["pending", "running", "completed", "failed"]
+      description: "Job execution status"
+
+    ProgressMessage:
+      type: string
+      description: "Current progress message"
+      example: "Executing Claude Code query..."
+
+    # Tool関連フィールド
+    ToolName:
+      type: string
+      description: "Tool name"
+      example: "Bash"
+
+    DenialReason:
+      type: string
+      description: "Permission denial reason"
+      example: "Dangerous command blocked"
+
+    # 数値フィールド
+    TotalTurns:
+      type: integer
+      description: "Total number of conversation turns"
+      minimum: 0
+      example: 5
+
+    FileSize:
+      type: integer
+      description: "File size in bytes"
+      minimum: 0
+      example: 1024
+
+    ProgressPercentage:
+      type: integer
+      description: "Completion percentage"
+      minimum: 0
+      maximum: 100
+      example: 45
+
+    # ブール型フィールド
+    ContinueFlag:
+      type: boolean
+      description: "Continue from previous conversation without specific session ID"
+      default: false
 
   examples:
     SimpleQuery:
@@ -810,14 +879,14 @@ components:
       value:
         prompt: "What is 2 + 2?"
         outputFormat: "json"
-    
+
     TalkQuery:
       summary: Query with talk continuation
       value:
         prompt: "What did we just calculate?"
-        talkId: "550e8400-e29b-41d4-a716-446655440000"
+        talkId: "tab2d1ede492d8e753"
         outputFormat: "json"
-    
+
     WorkingDirQuery:
       summary: Query with working directory
       value:
@@ -830,16 +899,16 @@ components:
       value:
         type: "result"
         subtype: "text_response"
-        is_error: false
-        duration_ms: 1500
-        duration_api_ms: 1200
-        num_turns: 1
+        isError: false
+        durationMs: 1500
+        durationApiMs: 1200
+        numTurns: 1
         result: "4"
-        session_id: "550e8400-e29b-41d4-a716-446655440000"
+        sessionId: "tab2d1ede492d8e753"
         usage:
-          input_tokens: 10
-          output_tokens: 25
-        permission_denials: []
+          inputTokens: 10
+          outputTokens: 25
+        permissionDenials: []
         uuid: "response-uuid-456"
 
     ErrorResponse:
@@ -847,13 +916,13 @@ components:
       value:
         type: "error"
         subtype: "execution_error"
-        is_error: true
-        duration_ms: 500
-        num_turns: 1
+        isError: true
+        durationMs: 500
+        numTurns: 1
         result: ""
-        session_id: "550e8400-e29b-41d4-a716-446655440000"
+        sessionId: "tab2d1ede492d8e753"
         usage: {}
-        permission_denials: []
+        permissionDenials: []
         uuid: "error-uuid-789"
         error: "Command failed: permission denied"
 

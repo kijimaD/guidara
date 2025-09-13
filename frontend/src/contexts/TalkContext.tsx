@@ -131,8 +131,11 @@ export const TalkProvider: React.FC<TalkProviderProps> = ({
               prompt: turn.prompt,
               response: turn.response,
               timestamp: new Date(turn.timestamp),
-              duration_ms: turn.duration_ms,
-              usage: turn.usage || {},
+              durationMs: turn.durationMs,
+              usage: {
+                input_tokens: turn.usage?.inputTokens,
+                output_tokens: turn.usage?.outputTokens,
+              },
               error: turn.error,
             })) || [],
           createdAt: new Date(talkResponse.createdAt),
@@ -141,6 +144,7 @@ export const TalkProvider: React.FC<TalkProviderProps> = ({
           ),
           totalTurns: talkResponse.totalTurns || 0,
           allowDangerous: talkResponse.allowDangerous || false,
+          claudeCodeSessionId: talkResponse.claudeCodeSessionId,
         };
 
         // Update the local talks state with the loaded talk
@@ -334,6 +338,7 @@ export const TalkProvider: React.FC<TalkProviderProps> = ({
         lastActivity: new Date(metadata.lastActivity),
         totalTurns: metadata.totalTurns,
         allowDangerous: false, // Will be loaded when talk is accessed
+        claudeCodeSessionId: metadata.claudeCodeSessionId,
       })) || [];
       setTalks(loadedTalks);
     } catch (error) {

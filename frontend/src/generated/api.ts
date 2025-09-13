@@ -30,7 +30,7 @@ import { BASE_PATH, COLLECTION_FORMATS, BaseAPI, RequiredError, operationServerM
  */
 export interface ApiError {
     /**
-     * Error code
+     * API error code
      * @type {string}
      * @memberof ApiError
      */
@@ -61,33 +61,25 @@ export interface AsyncJobResponse {
      */
     'jobId': string;
     /**
-     * Current job status
-     * @type {string}
+     * 
+     * @type {JobStatus}
      * @memberof AsyncJobResponse
      */
-    'status': AsyncJobResponseStatusEnum;
+    'status': JobStatus;
     /**
-     * Job creation timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof AsyncJobResponse
      */
     'createdAt': string;
     /**
-     * Talk ID if applicable
+     * Talk ID - Guidara conversation identifier (ta + 16 hex chars)
      * @type {string}
      * @memberof AsyncJobResponse
      */
     'talkId'?: string;
 }
 
-export const AsyncJobResponseStatusEnum = {
-    Pending: 'pending',
-    Running: 'running',
-    Completed: 'completed',
-    Failed: 'failed'
-} as const;
-
-export type AsyncJobResponseStatusEnum = typeof AsyncJobResponseStatusEnum[keyof typeof AsyncJobResponseStatusEnum];
 
 /**
  * 
@@ -96,7 +88,7 @@ export type AsyncJobResponseStatusEnum = typeof AsyncJobResponseStatusEnum[keyof
  */
 export interface ClaudeQueryRequest {
     /**
-     * The query or task to send to Claude Code
+     * User input prompt or query text
      * @type {string}
      * @memberof ClaudeQueryRequest
      */
@@ -108,11 +100,17 @@ export interface ClaudeQueryRequest {
      */
     'workingDir'?: string;
     /**
-     * Optional talk ID for stateful conversation
+     * Talk ID - Guidara conversation identifier (ta + 16 hex chars)
      * @type {string}
      * @memberof ClaudeQueryRequest
      */
     'talkId'?: string;
+    /**
+     * Claude Code session ID for conversation continuity
+     * @type {string}
+     * @memberof ClaudeQueryRequest
+     */
+    'sessionId'?: string;
     /**
      * Continue from previous conversation without specific session ID
      * @type {boolean}
@@ -120,26 +118,19 @@ export interface ClaudeQueryRequest {
      */
     'continue'?: boolean;
     /**
-     * Optional Claude model to use
-     * @type {string}
+     * 
+     * @type {ModelName}
      * @memberof ClaudeQueryRequest
      */
-    'model'?: string;
+    'model'?: ModelName;
     /**
-     * Output format preference
-     * @type {string}
+     * 
+     * @type {OutputFormat}
      * @memberof ClaudeQueryRequest
      */
-    'outputFormat'?: ClaudeQueryRequestOutputFormatEnum;
+    'outputFormat'?: OutputFormat;
 }
 
-export const ClaudeQueryRequestOutputFormatEnum = {
-    Json: 'json',
-    Text: 'text',
-    StreamJson: 'stream-json'
-} as const;
-
-export type ClaudeQueryRequestOutputFormatEnum = typeof ClaudeQueryRequestOutputFormatEnum[keyof typeof ClaudeQueryRequestOutputFormatEnum];
 
 /**
  * 
@@ -148,65 +139,65 @@ export type ClaudeQueryRequestOutputFormatEnum = typeof ClaudeQueryRequestOutput
  */
 export interface ClaudeQueryResponse {
     /**
-     * Response type
-     * @type {string}
+     * 
+     * @type {ResponseType}
      * @memberof ClaudeQueryResponse
      */
-    'type': string;
+    'type': ResponseType;
     /**
-     * Response subtype
-     * @type {string}
+     * 
+     * @type {ResponseSubtype}
      * @memberof ClaudeQueryResponse
      */
-    'subtype': string;
+    'subtype': ResponseSubtype;
     /**
-     * Whether this response indicates an error
+     * Indicates if the response represents an error state
      * @type {boolean}
      * @memberof ClaudeQueryResponse
      */
-    'is_error': boolean;
+    'isError': boolean;
     /**
-     * Total execution time in milliseconds
+     * Duration in milliseconds
      * @type {number}
      * @memberof ClaudeQueryResponse
      */
-    'duration_ms': number;
+    'durationMs': number;
     /**
-     * API processing time in milliseconds
+     * 
      * @type {number}
      * @memberof ClaudeQueryResponse
      */
-    'duration_api_ms'?: number;
+    'durationApiMs'?: number;
     /**
      * Number of conversation turns
      * @type {number}
      * @memberof ClaudeQueryResponse
      */
-    'num_turns': number;
+    'numTurns': number;
     /**
-     * Claude Code response text
+     * Main response text content
      * @type {string}
      * @memberof ClaudeQueryResponse
      */
     'result': string;
     /**
-     * Talk ID for conversation continuation
+     * 
      * @type {string}
      * @memberof ClaudeQueryResponse
      */
-    'session_id': string;
+    'sessionId': string;
     /**
      * 
-     * @type {ClaudeQueryResponseUsage}
+     * @type {TokenUsage}
      * @memberof ClaudeQueryResponse
      */
-    'usage': ClaudeQueryResponseUsage;
+    'usage': TokenUsage;
     /**
      * List of permission denials during execution
-     * @type {Array<ClaudeQueryResponsePermissionDenialsInner>}
+     * @type {Array<PermissionDenial>}
      * @memberof ClaudeQueryResponse
      */
-    'permission_denials'?: Array<ClaudeQueryResponsePermissionDenialsInner>;
+    'permissionDenials'?: Array<PermissionDenial>;
     /**
      * Unique response identifier
      * @type {string}
@@ -214,66 +205,14 @@ export interface ClaudeQueryResponse {
      */
     'uuid': string;
     /**
-     * Error message if is_error is true
+     * Error message text
      * @type {string}
      * @memberof ClaudeQueryResponse
      */
     'error'?: string;
 }
-/**
- * 
- * @export
- * @interface ClaudeQueryResponsePermissionDenialsInner
- */
-export interface ClaudeQueryResponsePermissionDenialsInner {
-    [key: string]: any;
 
-    /**
-     * 
-     * @type {string}
-     * @memberof ClaudeQueryResponsePermissionDenialsInner
-     */
-    'tool'?: string;
-    /**
-     * 
-     * @type {string}
-     * @memberof ClaudeQueryResponsePermissionDenialsInner
-     */
-    'reason'?: string;
-}
-/**
- * Token usage information
- * @export
- * @interface ClaudeQueryResponseUsage
- */
-export interface ClaudeQueryResponseUsage {
-    [key: string]: any;
 
-    /**
-     * 
-     * @type {number}
-     * @memberof ClaudeQueryResponseUsage
-     */
-    'input_tokens'?: number;
-    /**
-     * 
-     * @type {number}
-     * @memberof ClaudeQueryResponseUsage
-     */
-    'output_tokens'?: number;
-    /**
-     * 
-     * @type {number}
-     * @memberof ClaudeQueryResponseUsage
-     */
-    'cache_read'?: number;
-    /**
-     * 
-     * @type {number}
-     * @memberof ClaudeQueryResponseUsage
-     */
-    'cache_write'?: number;
-}
 /**
  * 
  * @export
@@ -287,37 +226,37 @@ export interface ConversationTurn {
      */
     'id': string;
     /**
-     * User prompt
+     * User input prompt or query text
      * @type {string}
      * @memberof ConversationTurn
      */
     'prompt': string;
     /**
-     * Assistant response
+     * Assistant response text
      * @type {string}
      * @memberof ConversationTurn
      */
     'response': string;
     /**
-     * Turn timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof ConversationTurn
      */
     'timestamp': string;
     /**
-     * Turn duration in milliseconds
+     * Duration in milliseconds
      * @type {number}
      * @memberof ConversationTurn
      */
-    'duration_ms': number;
+    'durationMs': number;
     /**
-     * Token usage information
-     * @type {{ [key: string]: any; }}
+     * 
+     * @type {TokenUsage}
      * @memberof ConversationTurn
      */
-    'usage': { [key: string]: any; };
+    'usage': TokenUsage;
     /**
-     * Error message if turn failed
+     * Error message text
      * @type {string}
      * @memberof ConversationTurn
      */
@@ -330,7 +269,7 @@ export interface ConversationTurn {
  */
 export interface CreateTalkRequest {
     /**
-     * Optional project name for the talk
+     * Project name
      * @type {string}
      * @memberof CreateTalkRequest
      */
@@ -349,24 +288,48 @@ export interface CreateTalkRequest {
  */
 export interface HealthResponse {
     /**
-     * Health status
-     * @type {string}
+     * 
+     * @type {HealthStatus}
      * @memberof HealthResponse
      */
-    'status': HealthResponseStatusEnum;
+    'status': HealthStatus;
     /**
-     * Service name
+     * Service name identifier
      * @type {string}
      * @memberof HealthResponse
      */
     'service': string;
 }
 
-export const HealthResponseStatusEnum = {
+
+/**
+ * Health check status
+ * @export
+ * @enum {string}
+ */
+
+export const HealthStatus = {
     Ok: 'ok'
 } as const;
 
-export type HealthResponseStatusEnum = typeof HealthResponseStatusEnum[keyof typeof HealthResponseStatusEnum];
+export type HealthStatus = typeof HealthStatus[keyof typeof HealthStatus];
+
+
+/**
+ * Job execution status
+ * @export
+ * @enum {string}
+ */
+
+export const JobStatus = {
+    Pending: 'pending',
+    Running: 'running',
+    Completed: 'completed',
+    Failed: 'failed'
+} as const;
+
+export type JobStatus = typeof JobStatus[keyof typeof JobStatus];
+
 
 /**
  * 
@@ -381,31 +344,31 @@ export interface JobStatusResponse {
      */
     'jobId': string;
     /**
-     * Current job status
-     * @type {string}
+     * 
+     * @type {JobStatus}
      * @memberof JobStatusResponse
      */
-    'status': JobStatusResponseStatusEnum;
+    'status': JobStatus;
     /**
-     * Job creation timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof JobStatusResponse
      */
     'createdAt': string;
     /**
-     * Job start timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof JobStatusResponse
      */
     'startedAt'?: string;
     /**
-     * Job completion timestamp (if completed)
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof JobStatusResponse
      */
     'completedAt'?: string;
     /**
-     * Talk ID if applicable
+     * Talk ID - Guidara conversation identifier (ta + 16 hex chars)
      * @type {string}
      * @memberof JobStatusResponse
      */
@@ -417,21 +380,13 @@ export interface JobStatusResponse {
      */
     'progress'?: JobStatusResponseProgress;
     /**
-     * Error message if status is failed
+     * Error message text
      * @type {string}
      * @memberof JobStatusResponse
      */
     'error'?: string;
 }
 
-export const JobStatusResponseStatusEnum = {
-    Pending: 'pending',
-    Running: 'running',
-    Completed: 'completed',
-    Failed: 'failed'
-} as const;
-
-export type JobStatusResponseStatusEnum = typeof JobStatusResponseStatusEnum[keyof typeof JobStatusResponseStatusEnum];
 
 /**
  * Progress information
@@ -446,12 +401,95 @@ export interface JobStatusResponseProgress {
      */
     'message'?: string;
     /**
-     * Completion percentage (if available)
+     * Completion percentage
      * @type {number}
      * @memberof JobStatusResponseProgress
      */
     'percentage'?: number;
 }
+/**
+ * Claude model name to use
+ * @export
+ * @enum {string}
+ */
+
+export const ModelName = {
+    ClaudeSonnet4: 'claude-sonnet-4',
+    ClaudeHaiku: 'claude-haiku',
+    ClaudeOpus: 'claude-opus'
+} as const;
+
+export type ModelName = typeof ModelName[keyof typeof ModelName];
+
+
+/**
+ * Response format preference
+ * @export
+ * @enum {string}
+ */
+
+export const OutputFormat = {
+    Json: 'json',
+    Text: 'text',
+    StreamJson: 'stream-json'
+} as const;
+
+export type OutputFormat = typeof OutputFormat[keyof typeof OutputFormat];
+
+
+/**
+ * Permission denial information
+ * @export
+ * @interface PermissionDenial
+ */
+export interface PermissionDenial {
+    [key: string]: any;
+
+    /**
+     * Tool name
+     * @type {string}
+     * @memberof PermissionDenial
+     */
+    'tool'?: string;
+    /**
+     * Permission denial reason
+     * @type {string}
+     * @memberof PermissionDenial
+     */
+    'reason'?: string;
+}
+/**
+ * Detailed response subtype
+ * @export
+ * @enum {string}
+ */
+
+export const ResponseSubtype = {
+    TextResponse: 'text_response',
+    ExecutionError: 'execution_error',
+    SystemError: 'system_error',
+    ValidationError: 'validation_error',
+    SessionInUse: 'session_in_use'
+} as const;
+
+export type ResponseSubtype = typeof ResponseSubtype[keyof typeof ResponseSubtype];
+
+
+/**
+ * Response type classification
+ * @export
+ * @enum {string}
+ */
+
+export const ResponseType = {
+    Result: 'result',
+    Error: 'error',
+    Pending: 'pending'
+} as const;
+
+export type ResponseType = typeof ResponseType[keyof typeof ResponseType];
+
+
 /**
  * 
  * @export
@@ -459,11 +497,17 @@ export interface JobStatusResponseProgress {
  */
 export interface TalkDetailResponse {
     /**
-     * Unique talk identifier (UUID v4)
+     * Talk ID - Guidara conversation identifier (ta + 16 hex chars)
      * @type {string}
      * @memberof TalkDetailResponse
      */
     'id': string;
+    /**
+     * Associated Claude Code session identifier
+     * @type {string}
+     * @memberof TalkDetailResponse
+     */
+    'claudeCodeSessionId'?: string;
     /**
      * Talk title/project name
      * @type {string}
@@ -471,19 +515,19 @@ export interface TalkDetailResponse {
      */
     'title'?: string;
     /**
-     * Working directory path
+     * Working directory path (must be absolute)
      * @type {string}
      * @memberof TalkDetailResponse
      */
     'workingDir': string;
     /**
-     * Talk creation timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof TalkDetailResponse
      */
     'createdAt': string;
     /**
-     * Last activity timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof TalkDetailResponse
      */
@@ -527,7 +571,7 @@ export interface TalkListResponse {
  */
 export interface TalkMetadata {
     /**
-     * Unique talk identifier (UUID v4)
+     * Talk ID - Guidara conversation identifier (ta + 16 hex chars)
      * @type {string}
      * @memberof TalkMetadata
      */
@@ -545,19 +589,19 @@ export interface TalkMetadata {
      */
     'title'?: string;
     /**
-     * Working directory path
+     * Working directory path (must be absolute)
      * @type {string}
      * @memberof TalkMetadata
      */
     'workingDir': string;
     /**
-     * Talk creation timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof TalkMetadata
      */
     'createdAt': string;
     /**
-     * Last activity timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof TalkMetadata
      */
@@ -569,7 +613,7 @@ export interface TalkMetadata {
      */
     'totalTurns': number;
     /**
-     * Talk file size in bytes
+     * File size in bytes
      * @type {number}
      * @memberof TalkMetadata
      */
@@ -582,7 +626,7 @@ export interface TalkMetadata {
  */
 export interface TalkResponse {
     /**
-     * Unique talk identifier (UUID v4)
+     * Talk ID - Guidara conversation identifier (ta + 16 hex chars)
      * @type {string}
      * @memberof TalkResponse
      */
@@ -594,19 +638,19 @@ export interface TalkResponse {
      */
     'projectName'?: string;
     /**
-     * Working directory path
+     * Working directory path (must be absolute)
      * @type {string}
      * @memberof TalkResponse
      */
     'workingDir': string;
     /**
-     * Talk creation timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof TalkResponse
      */
     'createdAt': string;
     /**
-     * Last activity timestamp
+     * ISO 8601 timestamp
      * @type {string}
      * @memberof TalkResponse
      */
@@ -623,6 +667,39 @@ export interface TalkResponse {
      * @memberof TalkResponse
      */
     'allowDangerous'?: boolean;
+}
+/**
+ * Token usage statistics
+ * @export
+ * @interface TokenUsage
+ */
+export interface TokenUsage {
+    [key: string]: any;
+
+    /**
+     * 
+     * @type {number}
+     * @memberof TokenUsage
+     */
+    'inputTokens'?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof TokenUsage
+     */
+    'outputTokens'?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof TokenUsage
+     */
+    'cacheRead'?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof TokenUsage
+     */
+    'cacheWrite'?: number;
 }
 /**
  * 
@@ -644,7 +721,7 @@ export interface UpdateTalkAllowDangerousRequest {
  */
 export interface UpdateTalkTitleRequest {
     /**
-     * New title for the talk
+     * Talk title/project name
      * @type {string}
      * @memberof UpdateTalkTitleRequest
      */

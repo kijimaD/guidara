@@ -51,17 +51,30 @@ func stringPtr(s string) *string {
 	return &s
 }
 
-func outputFormatPtr(format generated.ClaudeQueryRequestOutputFormat) *generated.ClaudeQueryRequestOutputFormat {
+func outputFormatPtr(format generated.OutputFormat) *generated.OutputFormat {
 	return &format
 }
 
 func (m *mockAPIExecutor) ValidateSessionID(sessionID string) bool {
-	// 基本的なUUID形式の検証
+	// talk ID形式の検証 ("ta" + 16文字のhex)
 	if sessionID == "" {
-		return true
+		return true // 空文字列は有効 (新しいセッション)
 	}
-	parts := strings.Split(sessionID, "-")
-	return len(parts) == 5
+
+	// Check talk ID format: "ta" + 16 hex characters
+	if !strings.HasPrefix(sessionID, "ta") || len(sessionID) != 18 {
+		return false
+	}
+
+	// Verify the remaining 16 characters are valid hex
+	hexPart := sessionID[2:]
+	for _, r := range hexPart {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F') {
+			return false
+		}
+	}
+
+	return true
 }
 
 func (m *mockAPIExecutor) Execute(_ context.Context, req claude.QueryRequest) (*claude.QueryResponse, error) {
@@ -125,6 +138,7 @@ func TestClaudeQuerySuccess(t *testing.T) {
 
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "こんにちは",
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
@@ -154,7 +168,7 @@ func TestClaudeQueryWithSession(t *testing.T) {
 			Subtype:    "text_response",
 			IsError:    false,
 			Result:     "セッションを継続しています",
-			SessionID:  "550e8400-e29b-41d4-a716-446655440000",
+			SessionID:  "ta1234567890abcdef",
 			DurationMs: 800,
 			NumTurns:   2,
 		},
@@ -164,7 +178,7 @@ func TestClaudeQueryWithSession(t *testing.T) {
 
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "前の質問は何でしたか？",
-		TalkId:       stringPtr("550e8400-e29b-41d4-a716-446655440000"),
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
@@ -194,6 +208,7 @@ func TestClaudeQueryWithWorkingDir(t *testing.T) {
 
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "現在のディレクトリは？",
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		WorkingDir:   stringPtr("/tmp/test"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
@@ -262,7 +277,7 @@ func TestClaudeQueryInvalidSessionID(t *testing.T) {
 
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "テスト",
-		TalkId:       stringPtr("invalid-session-format"),
+		TalkId:       generated.TalkId("invalid-session-format"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
@@ -298,6 +313,7 @@ func TestClaudeQueryExecutionError(t *testing.T) {
 
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "エラーテスト",
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
@@ -334,7 +350,7 @@ func TestClaudeQuerySessionBusy(t *testing.T) {
 
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "ビジーテスト",
-		TalkId:       stringPtr("550e8400-e29b-41d4-a716-446655440001"),
+		TalkId:       generated.TalkId("ta1234567890abcde1"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
@@ -365,6 +381,7 @@ func TestClaudeQueryDefaultValues(t *testing.T) {
 	// OutputFormatなしのリクエスト
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt: "デフォルト値テスト",
+		TalkId: generated.TalkId("ta1234567890abcdef"),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
 
@@ -452,9 +469,9 @@ func TestCreateSession(t *testing.T) {
 	assert.Equal(t, "/tmp", response["workingDir"])
 	assert.Equal(t, float64(0), response["totalTurns"])
 
-	// UUIDフォーマットをチェック
+	// Talk IDフォーマットをチェック (ta + 16文字のハッシュ)
 	sessionID := response["id"].(string)
-	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`, sessionID)
+	assert.Regexp(t, `^ta[0-9a-f]{16}$`, sessionID)
 }
 
 // TestCreateSessionWithDefaults tests session creation with default values
@@ -569,6 +586,7 @@ func TestClaudeQueryAsync(t *testing.T) {
 
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "非同期テスト",
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		WorkingDir:   stringPtr("/tmp"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
@@ -606,7 +624,7 @@ func TestClaudeQueryAsyncWithSession(t *testing.T) {
 
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "セッション付き非同期テスト",
-		TalkId:       stringPtr("550e8400-e29b-41d4-a716-446655440000"),
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		WorkingDir:   stringPtr("/tmp"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
@@ -625,7 +643,7 @@ func TestClaudeQueryAsyncWithSession(t *testing.T) {
 
 	// トークIDが返されることを確認
 	assert.Contains(t, response, "talkId")
-	assert.Equal(t, "550e8400-e29b-41d4-a716-446655440000", response["talkId"])
+	assert.Equal(t, "ta1234567890abcdef", response["talkId"])
 }
 
 // TestClaudeQueryAsyncBadRequest tests async query with invalid request
@@ -663,6 +681,7 @@ func TestClaudeJobStatus(t *testing.T) {
 	// まず非同期ジョブを作成
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "ステータステスト",
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
@@ -741,6 +760,7 @@ func TestClaudeJobResult(t *testing.T) {
 	// まず非同期ジョブを作成
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "結果テスト",
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)
@@ -768,14 +788,14 @@ func TestClaudeJobResult(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w2.Code)
 
-	var result claude.QueryResponse
+	var result generated.ClaudeQueryResponse
 	err = json.Unmarshal(w2.Body.Bytes(), &result)
 	require.NoError(t, err)
 
 	// 期待される結果をチェック
 	assert.False(t, result.IsError)
 	assert.Equal(t, "結果テスト", result.Result)
-	assert.Equal(t, "test-session-result", result.SessionID)
+	assert.Equal(t, "test-session-result", *result.TalkId)
 }
 
 // TestClaudeJobResultNotFound tests job result for non-existent job
@@ -813,6 +833,7 @@ func TestClaudeJobResultNotReady(t *testing.T) {
 	// 非同期ジョブを作成
 	requestBody := generated.ClaudeQueryRequest{
 		Prompt:       "長時間実行テスト",
+		TalkId:       generated.TalkId("ta1234567890abcdef"),
 		OutputFormat: outputFormatPtr(generated.Json),
 	}
 	jsonBody, _ := json.Marshal(requestBody)

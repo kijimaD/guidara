@@ -8,10 +8,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"guidara/internal/config"
+	"guidara/internal/logger"
 )
 
 // APIExecutorInterface defines the interface for Claude API execution
@@ -23,16 +23,13 @@ type APIExecutorInterface interface {
 
 // APIExecutor handles non-interactive Claude Code execution
 type APIExecutor struct {
-	config         *config.Config
-	sessionMux     sync.Mutex
-	activeSessions map[string]bool
+	config *config.Config
 }
 
 // NewAPIExecutor creates a new API executor
 func NewAPIExecutor(cfg *config.Config) *APIExecutor {
 	return &APIExecutor{
-		config:         cfg,
-		activeSessions: make(map[string]bool),
+		config: cfg,
 	}
 }
 
@@ -42,10 +39,12 @@ type QueryRequest struct {
 	WorkingDir       string `json:"workingDir,omitempty"`
 	SessionID        string `json:"sessionId,omitempty"`        // Claude Code session ID
 	GuidaraSessionID string `json:"guidaraSessionId,omitempty"` // Original Guidara session ID
+	JobID            string `json:"jobId,omitempty"`            // Job ID for logging
 	Continue         bool   `json:"continue,omitempty"`
 	Model            string `json:"model,omitempty"`
 	OutputFormat     string `json:"outputFormat,omitempty"` // "text", "json", "stream-json"
 	Dangerous        bool   `json:"dangerous,omitempty"`    // Enable dangerous operations
+	IsFirstTurn      bool   `json:"isFirstTurn,omitempty"`  // 初回会話かどうか（初回: --session-id, 継続: --resume）
 }
 
 // QueryResponse represents Claude Code API response
@@ -64,29 +63,8 @@ type QueryResponse struct {
 	Error             string                   `json:"error,omitempty"` // For execution errors
 }
 
-// Execute runs Claude Code in non-interactive mode with session management
+// Execute runs Claude Code in non-interactive mode
 func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResponse, error) {
-	// Handle session locking for session ID continuation
-	if req.SessionID != "" {
-		e.sessionMux.Lock()
-		defer e.sessionMux.Unlock()
-
-		// Check if session is currently active
-		if e.activeSessions[req.SessionID] {
-			return &QueryResponse{
-				Type:    "error",
-				Subtype: "session_busy",
-				IsError: true,
-				Error:   "Session is currently busy. Please wait or use a different session.",
-			}, nil
-		}
-
-		// Mark session as active
-		e.activeSessions[req.SessionID] = true
-		defer func() {
-			delete(e.activeSessions, req.SessionID)
-		}()
-	}
 
 	// Determine command path
 	cmdPath := e.config.ClaudeCodeCommand
@@ -97,11 +75,31 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 	// Build command arguments
 	args := []string{"--print", "--output-format", "json"}
 
-	// Add session management
-	// Note: For now, we don't use --resume with our internal session IDs
-	// because Claude Code has its own session management
-	if req.Continue {
-		// Use --continue for general continuation
+	// Claude Codeセッション管理のロジック
+	//
+	// Claude Codeのセッション管理には以下の特徴がある:
+	// 1. --session-id: 初回実行時に新しいセッションを作成、再実行時に"already in use"エラー
+	// 2. --resume: 会話履歴を継続しつつ新しいセッションIDを生成、初回は会話がないためエラー
+	// 3. --continue: 最新セッションを継続、特定セッションの指定は不可
+	//
+	// そのため、Guidaraでは以下の戦略を采用:
+	// - 初回: --session-id でセッションを作成
+	// - 2回目以降: --resume で会話履歴を継続
+	// - Guidaraサーバが事前にUUIDを生成してtalkファイルに保存
+	if req.SessionID != "" {
+		if req.IsFirstTurn {
+			// 初回会話: --session-id で新しいセッションを作成
+			// Guidaraサーバが事前生成したUUIDを使用
+			args = append(args, "--session-id", req.SessionID)
+		} else {
+			// 2回目以降: --resume で会話履歴を継続
+			// Claude Codeは内部で新しいセッションIDを生成するが、
+			// 会話履歴は元のセッションから継続される
+			args = append(args, "--resume", req.SessionID)
+		}
+	} else if req.Continue {
+		// 一般的な継続: 特定セッションIDを指定しない場合
+		// 最新のセッションを継続
 		args = append(args, "--continue")
 	}
 
@@ -112,7 +110,7 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 
 	// Add dangerous flag if requested
 	if req.Dangerous {
-		args = append(args, "--dangerous")
+		args = append(args, "--dangerously-skip-permissions")
 	}
 
 	// Enhance prompt to ensure output is displayed
@@ -139,10 +137,34 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 		"COLORTERM=truecolor",
 	)
 
-	// Log the command being executed (structured log will be added by jobs manager)
+	// Create command execution log entry
+	startTime := time.Now()
+	commandLog := logger.CommandExecutionLog{
+		Command:    cmdPath,
+		Args:       args,
+		WorkingDir: req.WorkingDir,
+		SessionID:  req.GuidaraSessionID, // Guidara session ID (talk ID)
+		JobID:      req.JobID,            // Job ID
+		StartTime:  startTime,
+		Environment: map[string]string{
+			"TERM":        "xterm-256color",
+			"FORCE_COLOR": "1",
+			"COLORTERM":   "truecolor",
+		},
+	}
+
+	// Log command start
+	logger.LogCommandStart(commandLog)
 
 	// Execute command and capture both stdout and stderr
 	output, err := cmd.CombinedOutput()
+
+	// Complete the command log with execution results
+	endTime := time.Now()
+	commandLog.EndTime = endTime
+	commandLog.Duration = endTime.Sub(startTime)
+	commandLog.OutputSize = len(output)
+	commandLog.Success = (err == nil)
 
 	// Raw output will be logged by jobs manager with conversation details
 
@@ -150,15 +172,31 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 		// Handle different types of execution errors
 		if exitError, ok := err.(*exec.ExitError); ok {
 			exitCode := exitError.ExitCode()
+			commandLog.ExitCode = exitCode
+			commandLog.Error = exitError.Error()
 			stderr := string(output) // CombinedOutput includes both stdout and stderr
 
+			// Log command completion with error
+			logger.LogCommandComplete(commandLog)
+
 			// Check for specific error patterns
+			// --resumeを使用している場合、このエラーは発生しないはず
 			if strings.Contains(stderr, "Session ID") && strings.Contains(stderr, "already in use") {
 				return &QueryResponse{
 					Type:    "error",
 					Subtype: "session_in_use",
 					IsError: true,
-					Error:   "Session is already in use by another process. Please wait or start a new session.",
+					Error:   "Session is already in use by another process. This should not happen with --resume option.",
+				}, nil
+			}
+
+			// --resumeで無効なセッションIDを指定した場合
+			if strings.Contains(stderr, "Session not found") || strings.Contains(stderr, "Invalid session") {
+				return &QueryResponse{
+					Type:    "error",
+					Subtype: "session_not_found",
+					IsError: true,
+					Error:   "Session not found. Starting a new conversation.",
 				}, nil
 			}
 
@@ -182,6 +220,9 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 		}
 
 		// Context timeout or other error
+		commandLog.Error = err.Error()
+		logger.LogCommandComplete(commandLog)
+
 		return &QueryResponse{
 			Type:    "error",
 			Subtype: "system_error",
@@ -190,12 +231,16 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 		}, nil
 	}
 
+	// Log successful command completion
+	commandLog.ExitCode = 0
+	logger.LogCommandComplete(commandLog)
+
 	// Parse JSON response
 	var response QueryResponse
 	if err := json.Unmarshal(output, &response); err != nil {
 		// JSON parsing failed, will be logged by jobs manager
 		// If JSON parsing fails, return raw output
-		return &QueryResponse{
+		return &QueryResponse{ //nolint:nilerr
 			Type:    "result",
 			Subtype: "text_response",
 			IsError: false,
@@ -222,21 +267,21 @@ func (e *APIExecutor) GetSessions(_ context.Context, _ string) ([]string, error)
 	return []string{}, nil
 }
 
-// ValidateSessionID checks if a session ID is valid UUID format
+// ValidateSessionID checks if a talk ID is valid format ("ta" + 16 hex characters)
 func (e *APIExecutor) ValidateSessionID(sessionID string) bool {
 	if sessionID == "" {
 		return true // Empty is valid (means new session)
 	}
 
-	// Basic UUID format validation
-	parts := strings.Split(sessionID, "-")
-	if len(parts) != 5 {
+	// Check talk ID format: "ta" + 16 hex characters
+	if !strings.HasPrefix(sessionID, "ta") || len(sessionID) != 18 {
 		return false
 	}
 
-	expectedLengths := []int{8, 4, 4, 4, 12}
-	for i, part := range parts {
-		if len(part) != expectedLengths[i] {
+	// Verify the remaining 16 characters are valid hex
+	hexPart := sessionID[2:]
+	for _, r := range hexPart {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F') {
 			return false
 		}
 	}

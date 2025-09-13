@@ -31,7 +31,7 @@ import (
 // Session セッションの基本情報と会話履歴を保持する構造体
 type Session struct {
 	ID                  string             `json:"id"`
-	ClaudeCodeSessionID *string            `json:"claudeCodeSessionId,omitempty"` // Claude Code用UUID（サーバが事前生成）
+	ClaudeCodeSessionID string             `json:"claudeCodeSessionId"` // Claude Code用UUID（サーバが事前生成）
 	Title               *string            `json:"title,omitempty"`
 	WorkingDir          string             `json:"workingDir"`
 	ConversationHistory []ConversationTurn `json:"conversationHistory"`
@@ -199,7 +199,7 @@ func (s *Storage) ListSessions() ([]*Metadata, error) {
 // Metadata セッションのメタデータ情報
 type Metadata struct {
 	ID                  string    `json:"id"`
-	ClaudeCodeSessionID *string   `json:"claudeCodeSessionId,omitempty"`
+	ClaudeCodeSessionID string    `json:"claudeCodeSessionId"`
 	Title               *string   `json:"title,omitempty"`
 	WorkingDir          string    `json:"workingDir"`
 	CreatedAt           time.Time `json:"createdAt"`

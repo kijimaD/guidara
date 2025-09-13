@@ -317,7 +317,7 @@ type TalkDetailResponse struct {
 	AllowDangerous *AllowDangerous `json:"allowDangerous,omitempty"`
 
 	// ClaudeCodeSessionId Associated Claude Code session identifier
-	ClaudeCodeSessionId *ClaudeCodeSessionId `json:"claudeCodeSessionId,omitempty"`
+	ClaudeCodeSessionId ClaudeCodeSessionId `json:"claudeCodeSessionId"`
 
 	// ConversationHistory Complete conversation history
 	ConversationHistory []ConversationTurn `json:"conversationHistory"`
@@ -353,7 +353,7 @@ type TalkListResponse struct {
 // TalkMetadata defines model for TalkMetadata.
 type TalkMetadata struct {
 	// ClaudeCodeSessionId Associated Claude Code session identifier
-	ClaudeCodeSessionId *ClaudeCodeSessionId `json:"claudeCodeSessionId,omitempty"`
+	ClaudeCodeSessionId ClaudeCodeSessionId `json:"claudeCodeSessionId"`
 
 	// CreatedAt ISO 8601 timestamp
 	CreatedAt Timestamp `json:"createdAt"`
@@ -381,6 +381,9 @@ type TalkMetadata struct {
 type TalkResponse struct {
 	// AllowDangerous Allow dangerous operations flag
 	AllowDangerous *AllowDangerous `json:"allowDangerous,omitempty"`
+
+	// ClaudeCodeSessionId Associated Claude Code session identifier
+	ClaudeCodeSessionId ClaudeCodeSessionId `json:"claudeCodeSessionId"`
 
 	// CreatedAt ISO 8601 timestamp
 	CreatedAt Timestamp `json:"createdAt"`

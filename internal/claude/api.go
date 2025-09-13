@@ -80,7 +80,6 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 	// Claude Codeのセッション管理には以下の特徴がある:
 	// 1. --session-id: 初回実行時に新しいセッションを作成、再実行時に"already in use"エラー
 	// 2. --resume: 会話履歴を継続しつつ新しいセッションIDを生成、初回は会話がないためエラー
-	// 3. --continue: 最新セッションを継続、特定セッションの指定は不可
 	//
 	// そのため、Guidaraでは以下の戦略を采用:
 	// - 初回: --session-id でセッションを作成
@@ -98,9 +97,10 @@ func (e *APIExecutor) Execute(ctx context.Context, req QueryRequest) (*QueryResp
 			args = append(args, "--resume", req.SessionID)
 		}
 	} else if req.Continue {
+		// TODO: 常にID指定してあるはずなのでここは到達しない。削除する
 		// 一般的な継続: 特定セッションIDを指定しない場合
 		// 最新のセッションを継続
-		args = append(args, "--continue")
+		args = append(args, "--resume", req.SessionID)
 	}
 
 	// Add model if specified

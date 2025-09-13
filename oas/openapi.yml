@@ -448,12 +448,15 @@ components:
       type: object
       required:
         - id
+        - claudeCodeSessionId
         - createdAt
         - workingDir
         - totalTurns
       properties:
         id:
           $ref: '#/components/schemas/TalkId'
+        claudeCodeSessionId:
+          $ref: '#/components/schemas/ClaudeCodeSessionId'
         projectName:
           $ref: '#/components/schemas/ProjectName'
         workingDir:
@@ -482,6 +485,7 @@ components:
       type: object
       required:
         - id
+        - claudeCodeSessionId
         - createdAt
         - lastActivity
         - workingDir
@@ -509,6 +513,7 @@ components:
       type: object
       required:
         - id
+        - claudeCodeSessionId
         - createdAt
         - lastActivity
         - workingDir

@@ -388,10 +388,10 @@ func (s *Impl) validateAndConvertRequest(req generated.ClaudeQueryRequest) (clau
 	if guidaraSessionID != "" && s.sessionStorage != nil {
 		if session, err := s.sessionStorage.LoadSession(guidaraSessionID); err == nil {
 			// Claude CodeセッションIDを取得（talk作成時に事前生成済み）
-			if session.ClaudeCodeSessionID != nil && *session.ClaudeCodeSessionID != "" {
-				claudeReq.SessionID = *session.ClaudeCodeSessionID
+			if session.ClaudeCodeSessionID != "" {
+				claudeReq.SessionID = session.ClaudeCodeSessionID
 				fmt.Printf("[DEBUG] Found Claude session ID: %s for Guidara session %s\n",
-					*session.ClaudeCodeSessionID, guidaraSessionID)
+					session.ClaudeCodeSessionID, guidaraSessionID)
 
 				// 初回実行か判定: 会話履歴が空の場合は初回
 				// 初回: --session-id でセッション作成
@@ -593,7 +593,7 @@ func (s *Impl) CreateTalk(c *gin.Context) {
 		CreatedAt:           now,
 		LastActivity:        now,
 		TotalTurns:          0,
-		ClaudeCodeSessionID: &claudeSessionID, // UUID v4形式のIDを事前生成して保存
+		ClaudeCodeSessionID: claudeSessionID, // UUID v4形式のIDを事前生成して保存
 	}
 
 	// Set title from project name if provided
@@ -616,12 +616,13 @@ func (s *Impl) CreateTalk(c *gin.Context) {
 	// Create session response
 	allowDangerous := false // デフォルトは危険な操作を許可しない
 	response := generated.TalkResponse{
-		Id:             talkID,
-		WorkingDir:     workingDir,
-		CreatedAt:      now,
-		LastActivity:   &now,
-		TotalTurns:     0,
-		AllowDangerous: &allowDangerous,
+		Id:                  talkID,
+		ClaudeCodeSessionId: claudeSessionID,
+		WorkingDir:          workingDir,
+		CreatedAt:           now,
+		LastActivity:        &now,
+		TotalTurns:          0,
+		AllowDangerous:      &allowDangerous,
 	}
 
 	// Claude CodeセッションIDもレスポンスに含める。現在はresponseモデルにはないのでコメントアウト
@@ -727,12 +728,13 @@ func (s *Impl) UpdateTalkTitle(c *gin.Context, talkID string) {
 
 	// Create response
 	response := generated.TalkResponse{
-		Id:             updatedSession.ID,
-		WorkingDir:     updatedSession.WorkingDir,
-		CreatedAt:      updatedSession.CreatedAt,
-		LastActivity:   &updatedSession.LastActivity,
-		TotalTurns:     updatedSession.TotalTurns,
-		AllowDangerous: &updatedSession.AllowDangerous,
+		Id:                  updatedSession.ID,
+		ClaudeCodeSessionId: updatedSession.ClaudeCodeSessionID,
+		WorkingDir:          updatedSession.WorkingDir,
+		CreatedAt:           updatedSession.CreatedAt,
+		LastActivity:        &updatedSession.LastActivity,
+		TotalTurns:          updatedSession.TotalTurns,
+		AllowDangerous:      &updatedSession.AllowDangerous,
 	}
 
 	if updatedSession.Title != nil {
@@ -776,12 +778,13 @@ func (s *Impl) UpdateTalkAllowDangerous(c *gin.Context, talkID string) {
 
 	// Create response
 	response := generated.TalkResponse{
-		Id:             updatedSession.ID,
-		WorkingDir:     updatedSession.WorkingDir,
-		CreatedAt:      updatedSession.CreatedAt,
-		LastActivity:   &updatedSession.LastActivity,
-		TotalTurns:     updatedSession.TotalTurns,
-		AllowDangerous: &updatedSession.AllowDangerous,
+		Id:                  updatedSession.ID,
+		ClaudeCodeSessionId: updatedSession.ClaudeCodeSessionID,
+		WorkingDir:          updatedSession.WorkingDir,
+		CreatedAt:           updatedSession.CreatedAt,
+		LastActivity:        &updatedSession.LastActivity,
+		TotalTurns:          updatedSession.TotalTurns,
+		AllowDangerous:      &updatedSession.AllowDangerous,
 	}
 
 	if updatedSession.Title != nil {

@@ -241,7 +241,7 @@ func (m *Manager) executeJob(job *Job) {
 			}
 		}
 
-		// Claude CodeセッションID管理の新しい戦略
+		// Claude CodeセッションID管理
 		//
 		// 従来の方法:
 		// - Claude Codeが返すセッションIDを保存して再利用

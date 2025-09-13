@@ -447,7 +447,7 @@ func TestSessionConflictCleanup(t *testing.T) {
 	existingClaudeSessionID := "existing-claude-session-123"
 	session := &talk.Session{
 		ID:                  "ta1234567890abcdef",
-		ClaudeCodeSessionID: &existingClaudeSessionID,
+		ClaudeCodeSessionID: existingClaudeSessionID,
 		WorkingDir:          "/tmp",
 		CreatedAt:           time.Now(),
 		LastActivity:        time.Now(),
@@ -496,5 +496,5 @@ func TestSessionConflictCleanup(t *testing.T) {
 	// Claude CodeセッションIDがクリアされていることを確認
 	updatedSession, err := sessionStorage.LoadSession("ta1234567890abcdef")
 	assert.NoError(t, err)
-	assert.Nil(t, updatedSession.ClaudeCodeSessionID, "Claude Code session ID should be cleared after session conflict")
+	assert.Empty(t, updatedSession.ClaudeCodeSessionID, "Claude Code session ID should be cleared after session conflict")
 }
